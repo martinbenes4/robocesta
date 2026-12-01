@@ -10,7 +10,7 @@ export function TouchControls() {
   useKeyboard()
 
   return (
-    <div className="pointer-events-none absolute inset-0 touch-none select-none">
+    <div className="pointer-events-none absolute inset-0 z-20 touch-none select-none">
       <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
           ★ {stars}/{totalStars}

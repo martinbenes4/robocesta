@@ -60,7 +60,7 @@ export function MovingPlatform({
       y: position[1] + (axis === 'y' ? offset : 0),
       z: position[2] + (axis === 'z' ? offset : 0),
     })
-  }, 10)
+  })
 
   return (
     <RigidBody

@@ -33,6 +33,7 @@ export function Robot() {
   const ray = useRef(new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }))
 
   useFrame((_, dt) => {
+    try {
     const rigidBody = body.current
     if (!rigidBody) return
 
@@ -123,7 +124,10 @@ export function Robot() {
         blob.visible = false
       }
     }
-  }, 10)
+    } catch (error) {
+      console.error(error)
+    }
+  })
 
   return (
     <>

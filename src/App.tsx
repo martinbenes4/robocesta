@@ -8,8 +8,9 @@ export default function App() {
       <Canvas
         dpr={[1, 1.5]}
         shadows={false}
-        camera={{ position: [-8.6, 7.8, 0], fov: 48, near: 0.1, far: 160 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        camera={{ fov: 48, near: 0.1, far: 160, position: [-8.6, 7.8, 0] }}
+        gl={{ antialias: true, powerPreference: 'default' }}
+        style={{ width: '100%', height: '100%', display: 'block' }}
       >
         <Game />
       </Canvas>
