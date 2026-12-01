@@ -1,0 +1,8 @@
+# Robocesta
+
+- Stack: React, TypeScript, Vite, Tailwind CSS v4 (`@tailwindcss/vite`), React Three Fiber, `@react-three/drei`, `@react-three/rapier`, Zustand.
+- Vizuál: kreslený toon / low-poly styl. Na 3D objekty vždy používej `MeshToonMaterial` a `<Outlines>` z Drei. Nepoužívej externí textury ani `.glb` modely — scénu stavěj ze základních 3D tvarů.
+- Mobil: `<Canvas dpr={[1, 1.5]}>`. Nepoužívej drahé dynamické stíny na objektech. Pod robota dej jen jednoduchý tmavý kruh (blob shadow).
+- Fyzika: pohyb, gravitaci i kolize řeš výhradně přes `@react-three/rapier` (`RigidBody`). Kolizní matematiku nepiš ručně.
+- Architektura: herní logika v `src/game/`, data levelů v `src/game/levels/`, 2D dotykové UI v `src/ui/`, stav v `src/store/useGameStore.ts`.
+- Ovládání: primárně mobilní dotyk (virtuální joystick vlevo, velké tlačítko skoku vpravo). Pro ladění nech i klávesnici (WASD + mezerník).

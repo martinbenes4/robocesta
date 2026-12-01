@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'react'
+import { useGameStore } from '../store/useGameStore'
+
+export function TouchControls() {
+  const stars = useGameStore((state) => state.stars)
+  const totalStars = useGameStore((state) => state.totalStars)
+  const status = useGameStore((state) => state.status)
+  const restart = useGameStore((state) => state.restart)
+
+  useKeyboard()
+
+  return (
+    <div className="pointer-events-none absolute inset-0 touch-none select-none">
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
+          ★ {stars}/{totalStars}
+        </div>
+        <button
+          type="button"
+          className="pointer-events-auto rounded-full bg-white/90 px-4 py-2 text-base font-bold text-slate-900 shadow-md active:scale-95"
+          onClick={restart}
+        >
+          Restart
+        </button>
+      </div>
+
+      <p className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 hidden -translate-x-1/2 text-sm font-semibold text-white/80 md:block">
+        WASD pohyb · mezerník skok
+      </p>
+
+      <Joystick />
+      <JumpButton />
+
+      {status === 'won' && (
+        <div className="absolute inset-0 flex items-center justify-center p-6">
+          <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-white/95 px-8 py-7 text-center shadow-2xl">
+            <p className="text-sm font-bold tracking-wide text-amber-600">LEVEL 1</p>
+            <h2 className="mt-1 text-3xl font-black text-slate-900">Cíl!</h2>
+            <p className="mt-2 text-slate-600">
+              Robůtek dorazil do brány. Hvězdičky: {stars}/{totalStars}
+            </p>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-full bg-amber-400 px-5 py-3 text-lg font-black text-amber-950 shadow-[0_6px_0_0_#c2410c] active:translate-y-0.5 active:shadow-[0_3px_0_0_#c2410c]"
+              onClick={restart}
+            >
+              Hrát znovu
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function useKeyboard() {
+  const setKeyboard = useGameStore((state) => state.setKeyboard)
+  const setJumpKey = useGameStore((state) => state.setJumpKey)
+
+  useEffect(() => {
+    const down = new Set<string>()
+
+    const publish = () => {
+      const x = (down.has('KeyD') ? 1 : 0) - (down.has('KeyA') ? 1 : 0)
+      const y = (down.has('KeyW') ? 1 : 0) - (down.has('KeyS') ? 1 : 0)
+      setKeyboard(x, y)
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Space') {
+        event.preventDefault()
+        if (!event.repeat) setJumpKey(true)
+        return
+      }
+      if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)) return
+      event.preventDefault()
+      down.add(event.code)
+      publish()
+    }
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') {
+        setJumpKey(false)
+        return
+      }
+      if (!down.has(event.code)) return
+      down.delete(event.code)
+      publish()
+    }
+
+    const onBlur = () => {
+      down.clear()
+      setKeyboard(0, 0)
+      setJumpKey(false)
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+      setKeyboard(0, 0)
+      setJumpKey(false)
+    }
+  }, [setJumpKey, setKeyboard])
+}
+
+function Joystick() {
+  const pad = useRef<HTMLDivElement>(null)
+  const [knob, setKnob] = useState({ x: 0, y: 0 })
+  const setJoystick = useGameStore((state) => state.setJoystick)
+
+  const update = (clientX: number, clientY: number) => {
+    const element = pad.current
+    if (!element) return
+    const rect = element.getBoundingClientRect()
+    const max = rect.width * 0.34
+    let dx = clientX - (rect.left + rect.width / 2)
+    let dy = clientY - (rect.top + rect.height / 2)
+    const distance = Math.hypot(dx, dy) || 1
+    const clamped = Math.min(distance, max)
+    dx = (dx / distance) * clamped
+    dy = (dy / distance) * clamped
+    setKnob({ x: dx, y: dy })
+    let x = dx / max
+    let y = -dy / max
+    if (Math.hypot(x, y) < 0.16) {
+      x = 0
+      y = 0
+    }
+    setJoystick(x, y)
+  }
+
+  const end = () => {
+    setKnob({ x: 0, y: 0 })
+    setJoystick(0, 0)
+  }
+
+  return (
+    <div
+      ref={pad}
+      aria-label="Joystick"
+      className="pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] h-36 w-36 rounded-full border-2 border-white/70 bg-white/25 shadow-lg backdrop-blur-sm"
+      onPointerDown={(event) => {
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        update(event.clientX, event.clientY)
+      }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+        update(event.clientX, event.clientY)
+      }}
+      onPointerUp={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        }
+        end()
+      }}
+      onPointerCancel={end}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <div
+        className="absolute top-1/2 left-1/2 h-16 w-16 rounded-full bg-white shadow-md"
+        style={{
+          transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))`,
+        }}
+      />
+    </div>
+  )
+}
+
+function JumpButton() {
+  const setJumpTouch = useGameStore((state) => state.setJumpTouch)
+  const [pressed, setPressed] = useState(false)
+
+  const release = () => {
+    setPressed(false)
+    setJumpTouch(false)
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label="Skok"
+      className={`pointer-events-auto absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.5rem,env(safe-area-inset-bottom))] flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-orange-500 text-xl font-black tracking-wide text-orange-950 select-none ${
+        pressed
+          ? 'translate-y-1 shadow-[0_4px_0_0_#c2410c]'
+          : 'shadow-[0_8px_0_0_#c2410c]'
+      }`}
+      onPointerDown={(event) => {
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setPressed(true)
+        setJumpTouch(true)
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      SKOK
+    </button>
+  )
+}
