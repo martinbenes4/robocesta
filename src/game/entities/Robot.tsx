@@ -5,12 +5,15 @@ import {
   useRapier,
   type RapierRigidBody,
 } from '@react-three/rapier'
-import { useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   BufferGeometry,
   CanvasTexture,
+  CylinderGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Quaternion,
+  ShaderMaterial,
   Vector3,
   type Group,
   type Mesh,
@@ -333,8 +336,8 @@ export function Robot() {
           <Track side={-1} />
           <Thrusters />
           <group ref={thrust} visible={false}>
-            {ENGINES.map((position) => (
-              <Plume key={position.join(',')} position={position} />
+            {ENGINES.map((position, index) => (
+              <Plume key={position.join(',')} position={position} seed={index * 2.3} />
             ))}
           </group>
         </group>
@@ -500,40 +503,137 @@ function Thrusters() {
   )
 }
 
-function Plume({ position }: { position: [number, number, number] }) {
+const PLUME_HEIGHT = 1.25
+
+const plumeGeometry = new CylinderGeometry(0.042, 0.2, PLUME_HEIGHT, 16, 22, true)
+plumeGeometry.translate(0, -PLUME_HEIGHT / 2, 0)
+
+const plumeVertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uSeed;
+  uniform float uHeight;
+  varying float vAlong;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  void main() {
+    vUv = uv;
+    float along = clamp(-position.y / uHeight, 0.0, 1.0);
+    float n = noise(vec2(uv.x * 5.0 + uSeed, along * 8.0 - uTime * 4.6));
+    vec3 pos = position;
+    vec2 dir = pos.xz;
+    float len = length(dir);
+    if (len > 0.0001) {
+      pos.xz += (dir / len) * (n - 0.4) * 0.07 * smoothstep(0.0, 0.22, along);
+    }
+    vec4 world = modelMatrix * vec4(pos, 1.0);
+    vAlong = along;
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vView = cameraPosition - world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`
+
+const plumeFragment = /* glsl */ `
+  uniform float uTime;
+  uniform float uSeed;
+  uniform float uHaze;
+  varying float vAlong;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  void main() {
+    float along = vAlong;
+    float n = noise(vec2(vUv.x * 7.0 + uSeed, along * 11.0 - uTime * 8.0));
+    float n2 = noise(vec2(along * 3.0 - uTime * 2.4, vUv.x * 2.0 + uSeed));
+    float facing = pow(abs(dot(normalize(vNormal), normalize(vView))), 0.8);
+    float body = clamp(facing * (1.0 - along * 0.28) + (n - 0.5) * 0.28, 0.0, 1.0);
+    float throat = smoothstep(0.28, 0.02, along) * facing;
+    vec3 hot = vec3(1.0, 0.96, 0.88);
+    vec3 yellow = vec3(1.0, 0.62, 0.08);
+    vec3 orange = vec3(0.92, 0.24, 0.02);
+    vec3 red = vec3(0.45, 0.05, 0.0);
+    vec3 col = mix(red, orange, smoothstep(0.08, 0.38, body));
+    col = mix(col, yellow, smoothstep(0.34, 0.78, body));
+    col = mix(col, hot, throat * smoothstep(0.55, 0.95, body));
+    float diamond = pow(max(sin(along * 24.0 - uTime * 10.0 + n2 * 1.4), 0.0), 14.0);
+    col += vec3(0.35, 0.55, 0.85) * diamond * facing * exp(-along * 4.0) * (1.0 - uHaze);
+    float alpha = smoothstep(0.05, 0.42, facing + (n - 0.5) * 0.35);
+    alpha *= smoothstep(1.0, 0.62, along + (n2 - 0.5) * 0.18);
+    alpha *= smoothstep(0.0, 0.04, along);
+    alpha *= mix(0.82, 0.28, uHaze);
+    if (uHaze > 0.5) col = mix(red, orange, smoothstep(0.1, 0.6, body));
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`
+
+function usePlumeMaterial(seed: number, haze: number) {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uSeed: { value: seed },
+          uHaze: { value: haze },
+          uHeight: { value: PLUME_HEIGHT },
+        },
+        vertexShader: plumeVertex,
+        fragmentShader: plumeFragment,
+      }),
+    [seed, haze],
+  )
+  const shader = useRef(material)
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(({ clock }) => {
+    shader.current.uniforms.uTime.value = clock.elapsedTime
+  })
+  return material
+}
+
+function Plume({ position, seed }: { position: [number, number, number]; seed: number }) {
+  const core = usePlumeMaterial(seed, 0)
+  const haze = usePlumeMaterial(seed + 1.7, 1)
   return (
     <group position={position}>
-      <ToonMesh
-        position={[0, -0.16, 0]}
-        rotation={[Math.PI, 0, 0]}
-        color="#fff6d8"
-        emissive="#fff3c2"
-        emissiveIntensity={2.6}
-        outline={0}
-      >
-        <coneGeometry args={[0.035, 0.32, 7]} />
-      </ToonMesh>
-      <ToonMesh
-        position={[0, -0.34, 0]}
-        rotation={[Math.PI, 0, 0]}
-        color="#ffb03a"
-        emissive="#ff9a1a"
-        emissiveIntensity={2}
-        outline={0}
-      >
-        <coneGeometry args={[0.08, 0.68, 7]} />
-      </ToonMesh>
-      <ToonMesh
-        position={[0, -0.52, 0]}
-        rotation={[Math.PI, 0, 0]}
-        color="#ff4e12"
-        emissive="#ff3b08"
-        emissiveIntensity={1.5}
-        outline={0}
-        opacity={0.86}
-      >
-        <coneGeometry args={[0.13, 1.04, 8]} />
-      </ToonMesh>
+      <mesh geometry={plumeGeometry} material={haze} scale={[1.65, 1.06, 1.65]} frustumCulled={false} />
+      <mesh geometry={plumeGeometry} material={core} frustumCulled={false} />
     </group>
   )
 }
