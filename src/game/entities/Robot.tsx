@@ -36,6 +36,8 @@ export function Robot() {
   const armL = useRef<Group>(null)
   const armR = useRef<Group>(null)
   const shadow = useRef<Group>(null)
+  const thrust = useRef<Group>(null)
+  const thrustUntil = useRef(0)
   const wasGrounded = useRef(false)
   const stamps = useRef<Array<Group | null>>([])
   const stampBorn = useRef<number[]>(Array.from({ length: STAMP_COUNT }, () => -1))
@@ -257,6 +259,20 @@ export function Robot() {
       torso.current.position.y = -bodyPose.squat
       torso.current.rotation.z = bodyPose.pitch
     }
+    if (jumpPressed) thrustUntil.current = clock.elapsedTime + 0.62
+    const plumes = thrust.current
+    if (plumes) {
+      const burn = thrustUntil.current - clock.elapsedTime
+      plumes.visible = burn > 0
+      if (burn > 0) {
+        const flick =
+          0.86 + Math.sin(clock.elapsedTime * 47) * 0.1 + Math.sin(clock.elapsedTime * 29) * 0.07
+        const power = Math.min(1, burn / 0.62)
+        const wide = 0.78 + flick * 0.28
+        const long = power * (0.72 + flick * 0.62)
+        for (const flame of plumes.children) flame.scale.set(wide, long, wide)
+      }
+    }
 
     const blob = shadow.current
     if (blob) {
@@ -315,6 +331,12 @@ export function Robot() {
           </group>
           <Track side={1} />
           <Track side={-1} />
+          <Thrusters />
+          <group ref={thrust} visible={false}>
+            {ENGINES.map((position) => (
+              <Plume key={position.join(',')} position={position} />
+            ))}
+          </group>
         </group>
       </RigidBody>
       <group ref={shadow}>
@@ -451,6 +473,67 @@ function TrackMarks({ stamps }: { stamps: RefObject<Array<Group | null>> }) {
           </mesh>
         </group>
       ))}
+    </group>
+  )
+}
+
+const ENGINES: Array<[number, number, number]> = [
+  [-0.1, -0.34, 0.12],
+  [-0.1, -0.34, -0.12],
+  [0.06, -0.34, 0],
+]
+
+function Thrusters() {
+  return (
+    <group>
+      {ENGINES.map((position) => (
+        <group key={position.join(',')} position={position}>
+          <ToonMesh position={[0, 0.06, 0]} color={JOINT} outline={1.4}>
+            <cylinderGeometry args={[0.04, 0.055, 0.07, 8]} />
+          </ToonMesh>
+          <ToonMesh position={[0, 0.01, 0]} rotation={[Math.PI, 0, 0]} color="#1a1e24" outline={1.3}>
+            <coneGeometry args={[0.07, 0.08, 8]} />
+          </ToonMesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function Plume({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <ToonMesh
+        position={[0, -0.16, 0]}
+        rotation={[Math.PI, 0, 0]}
+        color="#fff6d8"
+        emissive="#fff3c2"
+        emissiveIntensity={2.6}
+        outline={0}
+      >
+        <coneGeometry args={[0.035, 0.32, 7]} />
+      </ToonMesh>
+      <ToonMesh
+        position={[0, -0.34, 0]}
+        rotation={[Math.PI, 0, 0]}
+        color="#ffb03a"
+        emissive="#ff9a1a"
+        emissiveIntensity={2}
+        outline={0}
+      >
+        <coneGeometry args={[0.08, 0.68, 7]} />
+      </ToonMesh>
+      <ToonMesh
+        position={[0, -0.52, 0]}
+        rotation={[Math.PI, 0, 0]}
+        color="#ff4e12"
+        emissive="#ff3b08"
+        emissiveIntensity={1.5}
+        outline={0}
+        opacity={0.86}
+      >
+        <coneGeometry args={[0.13, 1.04, 8]} />
+      </ToonMesh>
     </group>
   )
 }
