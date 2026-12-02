@@ -40,7 +40,7 @@ export function FollowCamera() {
       look.current.set(x, y + 0.7, z)
       camera.lookAt(look.current)
     } catch (error) {
-      console.error(error)
+      if (import.meta.env.DEV) console.error(error)
     }
   }, -1)
 
