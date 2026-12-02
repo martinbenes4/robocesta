@@ -40,7 +40,9 @@ export function Robot() {
   const armR = useRef<Group>(null)
   const shadow = useRef<Group>(null)
   const thrust = useRef<Group>(null)
+  const smoke = useRef<Group>(null)
   const thrustUntil = useRef(0)
+  const smokeUntil = useRef(0)
   const wasGrounded = useRef(false)
   const stamps = useRef<Array<Group | null>>([])
   const stampBorn = useRef<number[]>(Array.from({ length: STAMP_COUNT }, () => -1))
@@ -262,10 +264,13 @@ export function Robot() {
       torso.current.position.y = -bodyPose.squat
       torso.current.rotation.z = bodyPose.pitch
     }
-    if (jumpPressed) thrustUntil.current = clock.elapsedTime + 0.62
+    if (jumpPressed) {
+      thrustUntil.current = clock.elapsedTime + 0.62
+      smokeUntil.current = clock.elapsedTime + 0.62 + 1.5
+    }
     const plumes = thrust.current
+    const burn = thrustUntil.current - clock.elapsedTime
     if (plumes) {
-      const burn = thrustUntil.current - clock.elapsedTime
       plumes.visible = burn > 0
       if (burn > 0) {
         const flick =
@@ -274,6 +279,18 @@ export function Robot() {
         const wide = 0.78 + flick * 0.28
         const long = power * (0.72 + flick * 0.62)
         for (const flame of plumes.children) flame.scale.set(wide, long, wide)
+      }
+    }
+    const smokeLeft = smokeUntil.current - clock.elapsedTime
+    const wisps = smoke.current
+    exhaust.fade = burn <= 0 && smokeLeft > 0 ? Math.min(1, smokeLeft / 1.5) : 0
+    if (wisps) {
+      wisps.visible = exhaust.fade > 0
+      if (exhaust.fade > 0) {
+        const age = 1 - smokeLeft / 1.5
+        const wide = 0.72 + age * 0.7
+        const long = 0.9 - age * 0.28
+        for (const wisp of wisps.children) wisp.scale.set(wide, long, wide)
       }
     }
 
@@ -338,6 +355,11 @@ export function Robot() {
           <group ref={thrust} visible={false}>
             {ENGINES.map((position, index) => (
               <Plume key={position.join(',')} position={position} seed={index * 2.3} />
+            ))}
+          </group>
+          <group ref={smoke} visible={false}>
+            {ENGINES.map((position, index) => (
+              <Smoke key={position.join(',')} position={position} seed={index * 1.7} />
             ))}
           </group>
         </group>
@@ -625,6 +647,116 @@ function usePlumeMaterial(seed: number, haze: number) {
     shader.current.uniforms.uTime.value = clock.elapsedTime
   })
   return material
+}
+
+const SMOKE_HEIGHT = 0.62
+
+const smokeGeometry = new CylinderGeometry(0.028, 0.12, SMOKE_HEIGHT, 12, 14, true)
+smokeGeometry.translate(0, -SMOKE_HEIGHT / 2, 0)
+
+const exhaust = { fade: 0 }
+
+const smokeVertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uSeed;
+  uniform float uHeight;
+  varying float vAlong;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    vUv = uv;
+    float along = clamp(-position.y / uHeight, 0.0, 1.0);
+    float n = noise(vec2(uv.x * 3.0 + uSeed, along * 4.0 - uTime * 1.15));
+    vec3 pos = position;
+    vec2 dir = pos.xz;
+    float len = length(dir);
+    if (len > 0.0001) {
+      pos.xz += (dir / len) * (n - 0.35) * 0.09 * along;
+    }
+    vAlong = along;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`
+
+const smokeFragment = /* glsl */ `
+  uniform float uTime;
+  uniform float uSeed;
+  uniform float uFade;
+  varying float vAlong;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    float n = noise(vec2(vUv.x * 5.0 + uSeed, vAlong * 6.0 - uTime * 1.4));
+    float puff = smoothstep(0.28, 0.72, n);
+    float alpha = puff * smoothstep(0.0, 0.12, vAlong) * smoothstep(1.0, 0.45, vAlong);
+    alpha *= uFade * 0.42;
+    vec3 col = mix(vec3(0.28, 0.27, 0.26), vec3(0.62, 0.64, 0.66), n);
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`
+
+function Smoke({ position, seed }: { position: [number, number, number]; seed: number }) {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uSeed: { value: seed },
+          uFade: { value: 0 },
+          uHeight: { value: SMOKE_HEIGHT },
+        },
+        vertexShader: smokeVertex,
+        fragmentShader: smokeFragment,
+      }),
+    [seed],
+  )
+  const shader = useRef(material)
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(({ clock }) => {
+    const mat = shader.current
+    mat.uniforms.uTime.value = clock.elapsedTime
+    mat.uniforms.uFade.value = exhaust.fade
+  })
+  return (
+    <group position={position}>
+      <mesh geometry={smokeGeometry} material={material} frustumCulled={false} />
+    </group>
+  )
 }
 
 function Plume({ position, seed }: { position: [number, number, number]; seed: number }) {
