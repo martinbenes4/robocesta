@@ -14,6 +14,7 @@ import {
   Float32BufferAttribute,
   Quaternion,
   ShaderMaterial,
+  SphereGeometry,
   Vector3,
   type Group,
   type Mesh,
@@ -266,8 +267,13 @@ export function Robot() {
     }
     if (jumpPressed) {
       thrustUntil.current = clock.elapsedTime + 0.62
-      smokeUntil.current = clock.elapsedTime + 0.62 + 1.5
+      smokeUntil.current = clock.elapsedTime + 0.62 + 2.2
     }
+    if (landed && smokeUntil.current > clock.elapsedTime) {
+      exhaust.swirl = 1
+      smokeUntil.current = Math.max(smokeUntil.current, clock.elapsedTime + 1.2)
+    }
+    exhaust.swirl = Math.max(0, exhaust.swirl - frame * 1.25)
     const plumes = thrust.current
     const burn = thrustUntil.current - clock.elapsedTime
     if (plumes) {
@@ -281,16 +287,18 @@ export function Robot() {
         for (const flame of plumes.children) flame.scale.set(wide, long, wide)
       }
     }
+    const smokeAge = clock.elapsedTime - thrustUntil.current
     const smokeLeft = smokeUntil.current - clock.elapsedTime
+    exhaust.fade =
+      smokeAge > 0 && smokeLeft > 0
+        ? Math.min(1, smokeAge / 0.16) * Math.min(1, smokeLeft / 0.7)
+        : 0
     const wisps = smoke.current
-    exhaust.fade = burn <= 0 && smokeLeft > 0 ? Math.min(1, smokeLeft / 1.5) : 0
     if (wisps) {
       wisps.visible = exhaust.fade > 0
       if (exhaust.fade > 0) {
-        const age = 1 - smokeLeft / 1.5
-        const wide = 0.72 + age * 0.7
-        const long = 0.9 - age * 0.28
-        for (const wisp of wisps.children) wisp.scale.set(wide, long, wide)
+        wisps.scale.setScalar(1.08 + Math.min(smokeAge, 1.5) * 0.28 + exhaust.swirl * 0.42)
+        wisps.rotation.y += (0.2 + exhaust.swirl * 3.4) * frame
       }
     }
 
@@ -357,9 +365,14 @@ export function Robot() {
               <Plume key={position.join(',')} position={position} seed={index * 2.3} />
             ))}
           </group>
-          <group ref={smoke} visible={false}>
-            {ENGINES.map((position, index) => (
-              <Smoke key={position.join(',')} position={position} seed={index * 1.7} />
+          <group ref={smoke} visible={false} position={[0, 0.08, 0]}>
+            {SMOKE_PUFFS.map((puff, index) => (
+              <Smoke
+                key={index}
+                position={[puff[0], puff[1], puff[2]]}
+                scale={puff[3]}
+                seed={index * 1.7}
+              />
             ))}
           </group>
         </group>
@@ -649,19 +662,28 @@ function usePlumeMaterial(seed: number, haze: number) {
   return material
 }
 
-const SMOKE_HEIGHT = 0.62
+const smokeGeometry = new SphereGeometry(1, 16, 12)
 
-const smokeGeometry = new CylinderGeometry(0.028, 0.12, SMOKE_HEIGHT, 12, 14, true)
-smokeGeometry.translate(0, -SMOKE_HEIGHT / 2, 0)
+const SMOKE_PUFFS: Array<[number, number, number, number]> = [
+  [0, 0.05, 0, 1.35],
+  [0.62, 0.18, 0.38, 1.05],
+  [-0.68, 0.02, -0.28, 1.1],
+  [0.18, 0.62, -0.48, 0.92],
+  [-0.28, -0.32, 0.58, 1.0],
+  [0.48, -0.22, -0.46, 0.88],
+  [-0.42, 0.48, 0.36, 0.86],
+  [0.05, 0.12, 0.72, 0.8],
+]
 
-const exhaust = { fade: 0 }
+const exhaust = { fade: 0, swirl: 0 }
 
 const smokeVertex = /* glsl */ `
   uniform float uTime;
   uniform float uSeed;
-  uniform float uHeight;
-  varying float vAlong;
-  varying vec2 vUv;
+  uniform float uSwirl;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying float vNoise;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -679,55 +701,47 @@ const smokeVertex = /* glsl */ `
   }
 
   void main() {
-    vUv = uv;
-    float along = clamp(-position.y / uHeight, 0.0, 1.0);
-    float n = noise(vec2(uv.x * 3.0 + uSeed, along * 4.0 - uTime * 1.15));
+    float n = noise(position.xy * 1.7 + uSeed + vec2(uTime * 0.22, -uTime * 0.16));
+    float ang = uSwirl * (1.15 + position.y * 0.8) + n * uSwirl;
+    float s = sin(ang);
+    float c = cos(ang);
     vec3 pos = position;
-    vec2 dir = pos.xz;
-    float len = length(dir);
-    if (len > 0.0001) {
-      pos.xz += (dir / len) * (n - 0.35) * 0.09 * along;
-    }
-    vAlong = along;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    pos.xz = mat2(c, -s, s, c) * pos.xz;
+    pos += normal * ((n - 0.4) * 0.28 + uSwirl * 0.22);
+    vec4 world = modelMatrix * vec4(pos, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vView = cameraPosition - world.xyz;
+    vNoise = n;
+    gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
 
 const smokeFragment = /* glsl */ `
-  uniform float uTime;
-  uniform float uSeed;
   uniform float uFade;
-  varying float vAlong;
-  varying vec2 vUv;
-
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-      f.y
-    );
-  }
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying float vNoise;
 
   void main() {
-    float n = noise(vec2(vUv.x * 5.0 + uSeed, vAlong * 6.0 - uTime * 1.4));
-    float puff = smoothstep(0.28, 0.72, n);
-    float alpha = puff * smoothstep(0.0, 0.12, vAlong) * smoothstep(1.0, 0.45, vAlong);
-    alpha *= uFade * 0.42;
-    vec3 col = mix(vec3(0.28, 0.27, 0.26), vec3(0.62, 0.64, 0.66), n);
+    float fres = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 1.15);
+    float alpha = (0.5 + vNoise * 0.38) * (0.72 + fres * 0.4);
+    alpha *= uFade;
+    vec3 col = mix(vec3(0.012, 0.012, 0.014), vec3(0.09, 0.085, 0.08), vNoise);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `
 
-function Smoke({ position, seed }: { position: [number, number, number]; seed: number }) {
+function Smoke({
+  position,
+  scale,
+  seed,
+}: {
+  position: [number, number, number]
+  scale: number
+  seed: number
+}) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -738,7 +752,7 @@ function Smoke({ position, seed }: { position: [number, number, number]; seed: n
           uTime: { value: 0 },
           uSeed: { value: seed },
           uFade: { value: 0 },
-          uHeight: { value: SMOKE_HEIGHT },
+          uSwirl: { value: 0 },
         },
         vertexShader: smokeVertex,
         fragmentShader: smokeFragment,
@@ -751,11 +765,16 @@ function Smoke({ position, seed }: { position: [number, number, number]; seed: n
     const mat = shader.current
     mat.uniforms.uTime.value = clock.elapsedTime
     mat.uniforms.uFade.value = exhaust.fade
+    mat.uniforms.uSwirl.value = exhaust.swirl
   })
   return (
-    <group position={position}>
-      <mesh geometry={smokeGeometry} material={material} frustumCulled={false} />
-    </group>
+    <mesh
+      geometry={smokeGeometry}
+      material={material}
+      position={position}
+      scale={scale}
+      frustumCulled={false}
+    />
   )
 }
 
