@@ -7,6 +7,9 @@ type ToonMeshProps = ThreeElements['mesh'] & {
   color: string
   emissive?: string
   emissiveIntensity?: number
+  outline?: number
+  opacity?: number
+  side?: 0 | 1 | 2
   children?: ReactNode
 }
 
@@ -14,6 +17,9 @@ export function ToonMesh({
   color,
   emissive,
   emissiveIntensity = 0.7,
+  outline = 3,
+  opacity = 1,
+  side = 0 as 0 | 1 | 2,
   children,
   ...props
 }: ToonMeshProps) {
@@ -25,8 +31,12 @@ export function ToonMesh({
         gradientMap={toonGradient}
         emissive={emissive ?? '#000000'}
         emissiveIntensity={emissive ? emissiveIntensity : 0}
+        transparent={opacity < 1}
+        opacity={opacity}
+        depthWrite={opacity >= 1}
+        side={side}
       />
-      <Outlines thickness={4} color={OUTLINE} />
+      {outline > 0 ? <Outlines thickness={outline} color={OUTLINE} /> : null}
     </mesh>
   )
 }

@@ -9,12 +9,12 @@ export function Game() {
 
   return (
     <>
-      <color attach="background" args={['#8ec8ff']} />
-      <fog attach="fog" args={['#8ec8ff', 32, 78]} />
-      <hemisphereLight args={['#e7f4ff', '#6f9a5a', 0.85]} />
-      <ambientLight intensity={0.45} />
-      <directionalLight position={[12, 18, 8]} intensity={1.55} color="#fff4d6" />
-      <directionalLight position={[-8, 7, -6]} intensity={0.4} color="#9fd0ff" />
+      <color attach="background" args={['#66788c']} />
+      <fog attach="fog" args={['#66788c', 20, 62]} />
+      <hemisphereLight args={['#c5d0dc', '#3a3e44', 0.42]} />
+      <ambientLight intensity={0.18} />
+      <directionalLight position={[8, 18, 6]} intensity={1.75} color="#f3efe4" />
+      <directionalLight position={[-12, 8, -8]} intensity={0.48} color="#6e8aa3" />
       <Physics key={restartToken} gravity={[0, -28, 0]} timeStep="vary">
         <Level />
         <Robot />

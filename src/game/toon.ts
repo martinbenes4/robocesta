@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 const pixels = new Uint8Array([
-  78, 82, 96, 255, 168, 172, 186, 255, 255, 255, 255, 255,
+  42, 46, 58, 255, 118, 124, 138, 255, 236, 240, 246, 255,
 ])
 
 export const toonGradient = new THREE.DataTexture(pixels, 3, 1)

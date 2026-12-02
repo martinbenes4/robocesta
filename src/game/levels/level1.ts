@@ -4,47 +4,48 @@ import type { LevelData } from './types'
  * Level 1 běží podél +X.
  * Start (vrch 0.5) → schodek (vrch 1.6) → římsa → mezera 3.2 →
  * nástup → pohyblivá plošina přes mezeru 6.2 → cíl.
+ * Pád do řeky (hladina kolem y = -1.4) hru restartuje.
  */
 export const level1: LevelData = {
   id: 'level-1',
   spawn: [0, 2.2, 0],
-  fallY: -8,
+  fallY: -1.15,
   platforms: [
     {
       id: 'start',
       position: [0, 0, 0],
       size: [10, 1, 6.5],
-      color: '#73d36a',
+      color: '#8d949e',
     },
     {
       id: 'step',
       position: [5.5, 0.55, 0],
       size: [2.6, 2.1, 5],
-      color: '#f0b429',
+      color: '#b8893c',
     },
     {
       id: 'ledge',
       position: [9.9, 1.1, 0],
       size: [7, 1, 5],
-      color: '#5ec8ea',
+      color: '#6d8ea6',
     },
     {
       id: 'landing',
       position: [19.7, 1.1, 0],
       size: [5.6, 1, 5],
-      color: '#73d36a',
+      color: '#8d949e',
     },
     {
       id: 'approach',
       position: [25.1, 1.1, 0],
       size: [5.6, 1, 5],
-      color: '#8d7cf6',
+      color: '#5c6678',
     },
     {
       id: 'finish',
       position: [37.5, 1.1, 0],
       size: [6.8, 1, 6],
-      color: '#ffd15c',
+      color: '#b7a56c',
     },
   ],
   movingPlatforms: [
@@ -52,7 +53,7 @@ export const level1: LevelData = {
       id: 'mover',
       position: [31, 1.32, 0],
       size: [3.4, 0.56, 4.2],
-      color: '#ff7a59',
+      color: '#b86a48',
       axis: 'x',
       amplitude: 1.85,
       speed: 1.15,

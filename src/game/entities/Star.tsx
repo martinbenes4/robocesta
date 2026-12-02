@@ -1,36 +1,10 @@
 import { BallCollider, RigidBody } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import * as THREE from 'three'
 import type { Group } from 'three'
 import { useGameStore } from '../../store/useGameStore'
 import type { PickupData } from '../levels/types'
 import { ToonMesh } from './ToonMesh'
-
-function createStarGeometry() {
-  const shape = new THREE.Shape()
-  const spikes = 5
-  const outer = 0.36
-  const inner = 0.15
-  for (let i = 0; i < spikes * 2; i += 1) {
-    const radius = i % 2 === 0 ? outer : inner
-    const angle = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2
-    const x = Math.cos(angle) * radius
-    const y = Math.sin(angle) * radius
-    if (i === 0) shape.moveTo(x, y)
-    else shape.lineTo(x, y)
-  }
-  shape.closePath()
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.22,
-    bevelEnabled: false,
-    steps: 1,
-  })
-  geometry.center()
-  return geometry
-}
-
-const starGeometry = createStarGeometry()
 
 function isPlayer(userData: unknown) {
   return (
@@ -72,19 +46,15 @@ export function Star({ id, position }: PickupData) {
     >
       <BallCollider args={[0.62]} />
       <group ref={mesh}>
-        <ToonMesh
-          geometry={starGeometry}
-          color="#ffe14a"
-          emissive="#ffb703"
-          emissiveIntensity={0.45}
-        />
-        <ToonMesh
-          geometry={starGeometry}
-          rotation={[0, Math.PI / 2, 0]}
-          color="#ffe14a"
-          emissive="#ffb703"
-          emissiveIntensity={0.45}
-        />
+        <ToonMesh color="#d5eef4" emissive="#7ee7ff" emissiveIntensity={0.85} outline={2}>
+          <octahedronGeometry args={[0.2, 0]} />
+        </ToonMesh>
+        <ToonMesh rotation={[Math.PI / 2, 0, 0]} color="#8b95a3" outline={1.8}>
+          <torusGeometry args={[0.32, 0.028, 8, 18]} />
+        </ToonMesh>
+        <ToonMesh color="#c9a15a" outline={1.5}>
+          <cylinderGeometry args={[0.045, 0.045, 0.52, 8]} />
+        </ToonMesh>
       </group>
     </RigidBody>
   )
