@@ -96,18 +96,19 @@ export function Predators() {
       state.z += -Math.sin(state.heading) * step
       state.x = Math.min(RIVER.maxX, Math.max(RIVER.minX, state.x))
       state.z = Math.min(RIVER.maxZ, Math.max(RIVER.minZ, state.z))
-      state.y = -1.84 + Math.sin(time * 0.9 + state.phase) * 0.06
+      state.y = -1.98 + Math.sin(time * 0.9 + state.phase) * 0.05
       shark.position.set(state.x, state.y, state.z)
       shark.rotation.y = state.heading
       const body = shark.getObjectByName('body')
+      const peduncle = shark.getObjectByName('peduncle')
       const tail = shark.getObjectByName('tail')
+      const stroke = Math.sin(time * 2.8 + state.phase)
       if (body) {
-        body.rotation.z = Math.sin(time * 1.4 + state.phase) * 0.05 - turn * 0.25
-        body.rotation.x = Math.sin(time * 0.9 + state.phase) * 0.04
+        body.rotation.z = Math.sin(time * 1.4 + state.phase) * 0.04 - turn * 0.22
+        body.rotation.x = Math.sin(time * 0.9 + state.phase) * 0.035
       }
-      if (tail) {
-        tail.rotation.y = Math.sin(time * 3.2 + state.phase) * 0.42
-      }
+      if (peduncle) peduncle.rotation.y = stroke * 0.2
+      if (tail) tail.rotation.y = Math.sin(time * 2.8 + state.phase + 0.65) * 0.55
     })
 
     const bubbleAge = drown.age - DROWN_FLOAT - DROWN_SINK
@@ -166,46 +167,81 @@ export function Predators() {
 
 function Shark() {
   return (
-    <group name="body" scale={1.05}>
-      <ToonMesh position={[0.05, -0.07, 0]} scale={[1.15, 0.2, 0.24]} color="#d5dee6" outline={1.5}>
-        <sphereGeometry args={[0.34, 10, 8]} />
+    <group name="body">
+      <ToonMesh position={[0.04, -0.07, 0]} scale={[1.15, 0.16, 0.24]} color="#e7eef2" outline={1.3}>
+        <sphereGeometry args={[0.32, 10, 8]} />
       </ToonMesh>
-      <ToonMesh scale={[1.85, 0.38, 0.3]} color="#3e4c59" outline={2}>
+      <ToonMesh position={[0.02, 0.02, 0]} scale={[1.2, 0.34, 0.3]} color="#3e4c59" outline={1.8}>
         <sphereGeometry args={[0.34, 12, 8]} />
       </ToonMesh>
-      <ToonMesh position={[0.5, -0.02, 0]} rotation={[0, 0, -Math.PI / 2]} color="#4c5b68" outline={1.4}>
-        <coneGeometry args={[0.11, 0.32, 7]} />
+      <ToonMesh position={[0.4, 0.02, 0]} scale={[0.58, 0.28, 0.26]} color="#45525f" outline={1.4}>
+        <sphereGeometry args={[0.3, 10, 8]} />
       </ToonMesh>
-      <ToonMesh position={[-0.08, 0.2, 0]} rotation={[0, 0, -0.35]} color="#2f3b46" outline={1.3}>
-        <coneGeometry args={[0.09, 0.28, 5]} />
+      <ToonMesh position={[0.64, -0.005, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[1, 1, 0.82]} color="#526170" outline={1.3}>
+        <coneGeometry args={[0.09, 0.34, 8]} />
       </ToonMesh>
-      <ToonMesh position={[-0.28, 0.1, 0]} rotation={[0, 0, -0.2]} color="#2f3b46" outline={1.1}>
-        <coneGeometry args={[0.045, 0.12, 5]} />
+      <ToonMesh position={[0.58, -0.075, 0]} scale={[0.28, 0.035, 0.1]} color="#1a2228" outline={0}>
+        <sphereGeometry args={[0.22, 8, 6]} />
       </ToonMesh>
-      <ToonMesh position={[0.16, -0.1, 0.16]} rotation={[0.55, 0.35, 0.15]} color="#35424d" outline={1.2}>
-        <boxGeometry args={[0.32, 0.018, 0.12]} />
+      <ToonMesh position={[0.08, 0.2, 0]} rotation={[0, 0, -0.62]} scale={[1, 1, 0.28]} color="#2a3640" outline={1.2}>
+        <coneGeometry args={[0.09, 0.46, 4]} />
       </ToonMesh>
-      <ToonMesh position={[0.16, -0.1, -0.16]} rotation={[-0.55, -0.35, -0.15]} color="#35424d" outline={1.2}>
-        <boxGeometry args={[0.32, 0.018, 0.12]} />
+      <ToonMesh position={[0.22, -0.05, 0.12]} rotation={[1.05, 0.7, 0.15]} scale={[1, 1, 0.22]} color="#35424d" outline={1.1}>
+        <coneGeometry args={[0.075, 0.5, 4]} />
       </ToonMesh>
-      {[0.02, 0.07, 0.12, 0.17].map((x) => (
-        <ToonMesh key={x} position={[x, 0.02, 0.1]} color="#1a222a" outline={0.8}>
-          <boxGeometry args={[0.012, 0.07, 0.012]} />
-        </ToonMesh>
+      <ToonMesh position={[0.22, -0.05, -0.12]} rotation={[-1.05, -0.7, -0.15]} scale={[1, 1, 0.22]} color="#35424d" outline={1.1}>
+        <coneGeometry args={[0.075, 0.5, 4]} />
+      </ToonMesh>
+      <ToonMesh position={[-0.08, -0.11, 0.07]} rotation={[0.85, 0.25, 0.55]} scale={[1, 1, 0.28]} color="#35424d" outline={0.9}>
+        <coneGeometry args={[0.04, 0.2, 4]} />
+      </ToonMesh>
+      <ToonMesh position={[-0.08, -0.11, -0.07]} rotation={[-0.85, -0.25, -0.55]} scale={[1, 1, 0.28]} color="#35424d" outline={0.9}>
+        <coneGeometry args={[0.04, 0.2, 4]} />
+      </ToonMesh>
+      {[0.3, 0.35, 0.4, 0.45, 0.5].map((x) => (
+        <group key={x}>
+          <ToonMesh position={[x, 0.01, 0.09]} color="#1a222a" outline={0.6}>
+            <boxGeometry args={[0.012, 0.07, 0.01]} />
+          </ToonMesh>
+          <ToonMesh position={[x, 0.01, -0.09]} color="#1a222a" outline={0.6}>
+            <boxGeometry args={[0.012, 0.07, 0.01]} />
+          </ToonMesh>
+        </group>
       ))}
-      <ToonMesh position={[0.34, 0.05, 0.09]} color="#e7eef3" outline={0.8}>
-        <sphereGeometry args={[0.042, 8, 8]} />
-      </ToonMesh>
-      <ToonMesh position={[0.372, 0.05, 0.1]} color="#141820" outline={0}>
-        <sphereGeometry args={[0.02, 6, 6]} />
-      </ToonMesh>
-      <group name="tail" position={[-0.58, 0.02, 0]}>
-        <ToonMesh position={[-0.02, 0.12, 0]} rotation={[0, 0, 0.85]} color="#35424d" outline={1.3}>
-          <coneGeometry args={[0.08, 0.4, 5]} />
+      {[0.09, -0.09].map((z) => (
+        <group key={z}>
+          <ToonMesh position={[0.48, 0.045, z]} color="#e7eef3" outline={0.7}>
+            <sphereGeometry args={[0.038, 8, 8]} />
+          </ToonMesh>
+          <ToonMesh position={[0.505, 0.045, z * 1.08]} color="#141820" outline={0}>
+            <sphereGeometry args={[0.018, 6, 6]} />
+          </ToonMesh>
+        </group>
+      ))}
+      <group name="peduncle" position={[-0.28, 0.02, 0]}>
+        <ToonMesh position={[-0.16, 0, 0]} scale={[0.55, 0.16, 0.12]} color="#3a4854" outline={1.2}>
+          <sphereGeometry args={[0.28, 8, 6]} />
         </ToonMesh>
-        <ToonMesh position={[-0.04, -0.08, 0]} rotation={[0, 0, 2.35]} color="#35424d" outline={1.2}>
-          <coneGeometry args={[0.06, 0.24, 5]} />
+        <ToonMesh position={[-0.22, 0.08, 0]} rotation={[0, 0, -0.4]} scale={[1, 1, 0.3]} color="#2a3640" outline={0.9}>
+          <coneGeometry args={[0.035, 0.14, 4]} />
         </ToonMesh>
+        <ToonMesh position={[-0.2, -0.07, 0]} rotation={[0, 0, 0.7]} scale={[1, 1, 0.3]} color="#2a3640" outline={0.9}>
+          <coneGeometry args={[0.03, 0.13, 4]} />
+        </ToonMesh>
+        <ToonMesh position={[-0.28, 0, 0.05]} scale={[0.16, 0.045, 0.06]} color="#35424d" outline={0}>
+          <sphereGeometry args={[0.2, 6, 4]} />
+        </ToonMesh>
+        <ToonMesh position={[-0.28, 0, -0.05]} scale={[0.16, 0.045, 0.06]} color="#35424d" outline={0}>
+          <sphereGeometry args={[0.2, 6, 4]} />
+        </ToonMesh>
+        <group name="tail" position={[-0.38, 0, 0]}>
+          <ToonMesh position={[-0.12, 0.16, 0]} rotation={[0, 0, 0.72]} scale={[1, 1, 0.22]} color="#2f3c48" outline={1.2}>
+            <coneGeometry args={[0.07, 0.5, 4]} />
+          </ToonMesh>
+          <ToonMesh position={[-0.08, -0.08, 0]} rotation={[0, 0, 2.45]} scale={[1, 1, 0.22]} color="#35424d" outline={1.1}>
+            <coneGeometry args={[0.05, 0.26, 4]} />
+          </ToonMesh>
+        </group>
       </group>
     </group>
   )
