@@ -22,6 +22,7 @@ import {
 import { toonGradient } from '../toon'
 import { readMoveAxes, useGameStore } from '../../store/useGameStore'
 import { moveBasis } from '../cameraRig'
+import { DROWN_FLOAT, DROWN_SINK, DROWN_TOTAL, drown, resetDrown } from '../drown'
 import { level1 } from '../levels/level1'
 import { robotBodyRef } from '../robotBody'
 import { ToonMesh } from './ToonMesh'
@@ -75,7 +76,36 @@ export function Robot() {
 
     if (translation.y < level1.fallY && !fell.current) {
       fell.current = true
-      state.restart()
+      drown.active = true
+      drown.age = 0
+      drown.x = translation.x
+      drown.y = translation.y
+      drown.z = translation.z
+      rigidBody.setGravityScale(0, true)
+      rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      rigidBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    }
+    if (fell.current) {
+      drown.age += frame
+      const age = drown.age
+      const surface = -1.18
+      let y = surface + Math.sin(age * 3.4) * 0.07
+      if (age >= DROWN_FLOAT) {
+        const sink = Math.min(1, (age - DROWN_FLOAT) / DROWN_SINK)
+        y = surface + (-2.85 - surface) * sink * sink
+      }
+      rigidBody.setTranslation({ x: drown.x, y, z: drown.z }, true)
+      rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      drown.y = y
+      if (visual.current) {
+        visual.current.rotation.y = facing.current
+        const sink = age < DROWN_FLOAT ? 0 : Math.min(1, (age - DROWN_FLOAT) / DROWN_SINK)
+        visual.current.rotation.z = Math.sin(age * 2.2) * 0.12 * (1 - sink) - sink * 0.55
+      }
+      if (age >= DROWN_TOTAL) {
+        resetDrown()
+        state.restart()
+      }
       return
     }
 

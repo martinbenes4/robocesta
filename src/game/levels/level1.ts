@@ -4,7 +4,7 @@ import type { LevelData } from './types'
  * Level 1 běží podél +X.
  * Start (vrch 0.5) → schodek (vrch 1.6) → římsa → mezera 3.2 →
  * nástup → pohyblivá plošina přes mezeru 6.2 → cíl.
- * Pád do řeky (hladina kolem y = -1.4) hru restartuje.
+ * Pád do řeky (hladina kolem y = -1.4) spustí potopení a pak restart.
  */
 export const level1: LevelData = {
   id: 'level-1',

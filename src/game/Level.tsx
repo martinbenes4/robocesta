@@ -5,6 +5,7 @@ import { level1 } from './levels/level1'
 import { Goal } from './entities/Goal'
 import { MovingPlatform, Platform } from './entities/Platforms'
 import { Star } from './entities/Star'
+import { Predators } from './entities/Predators'
 import { ToonMesh } from './entities/ToonMesh'
 
 const SURFACE = -1.4
@@ -66,6 +67,7 @@ function Yard() {
       <PipeRack position={[30, -1.05, 8.8]} />
       <Crane />
       <FishSchool />
+      <Predators />
     </group>
   )
 }
