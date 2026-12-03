@@ -1,22 +1,17 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { Color, PlaneGeometry, ShaderMaterial, Vector3, type Group, type Mesh } from 'three'
+import { Color, PlaneGeometry, ShaderMaterial, Vector2, Vector3, type Group, type Mesh } from 'three'
 import { level1 } from './levels/level1'
+import { fishWakes, passerWake, splash } from './waterWakes'
 import { Goal } from './entities/Goal'
 import { MovingPlatform, Platform } from './entities/Platforms'
 import { Star } from './entities/Star'
+import { Passers } from './entities/Passers'
 import { Predators } from './entities/Predators'
 import { ToonMesh } from './entities/ToonMesh'
 
 const SURFACE = -1.4
 const SWIM_Y = -1.62
-
-const pylons: Array<[number, number]> = [
-  [-2, -7.7],
-  [8, 7.7],
-  [23, -7.9],
-  [36, 7.6],
-]
 
 const fish = [
   { z: -4.7, speed: 1.55, phase: 0.4, period: 8.2, color: '#d5dee6', scale: 1, side: true },
@@ -50,23 +45,10 @@ export function Level() {
 function Yard() {
   return (
     <group>
-      <mesh position={[18, -2.2, 0]} castShadow={false} receiveShadow={false}>
-        <boxGeometry args={[76, 0.5, 20]} />
-        <meshBasicMaterial color="#10161a" />
-      </mesh>
+      <RiverBed />
       <Current />
-      {([-1, 1] as const).map((side) => (
-        <ToonMesh key={side} position={[18, -1.58, side * 8.7]} color="#4c564e">
-          <boxGeometry args={[72, 1.05, 3.4]} />
-        </ToonMesh>
-      ))}
-      {pylons.map(([x, z]) => (
-        <Pylon key={`${x}:${z}`} x={x} z={z} />
-      ))}
-      <PipeRack position={[6, -1.05, -8.8]} />
-      <PipeRack position={[30, -1.05, 8.8]} />
-      <Crane />
       <FishSchool />
+      <Passers />
       <Predators />
     </group>
   )
@@ -74,28 +56,88 @@ function Yard() {
 
 const riverVertex = /* glsl */ `
   uniform float uTime;
+  uniform vec2 uWakes[5];
+  uniform float uWakeOn[5];
+  uniform vec2 uSplashPos;
+  uniform float uSplashTime;
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vHeight;
+  varying float vRipple;
+
+  vec3 wake(vec2 p, vec2 c, float on) {
+    if (on < 0.5) return vec3(0.0);
+    vec2 delta = p - c;
+    float dist = length(delta);
+    vec2 dir = delta / max(dist, 0.001);
+    float mask = exp(-dist * 1.55) * smoothstep(2.2, 0.08, dist);
+    float wave = sin(dist * 16.0 - uTime * 3.2);
+    float slope = cos(dist * 16.0 - uTime * 3.2) * 16.0 * mask * 0.028;
+    return vec3(wave * mask * 0.028, dir.x * slope, dir.y * slope);
+  }
+
+  vec3 splashRings(vec2 p) {
+    float age = uTime - uSplashTime;
+    if (age < 0.0 || age > 5.5) return vec3(0.0);
+    vec2 delta = p - uSplashPos;
+    float dist = length(delta);
+    vec2 dir = delta / max(dist, 0.001);
+    float h = 0.0;
+    float slope = 0.0;
+    float a0 = age;
+    float r0 = a0 * 1.45;
+    float b0 = exp(-abs(dist - r0) * 6.2) * exp(-a0 * 0.4);
+    h += b0;
+    slope += b0 * sign(dist - r0) * -6.2;
+    float a1 = age - 0.42;
+    if (a1 > 0.0) {
+      float r1 = a1 * 1.3;
+      float b1 = exp(-abs(dist - r1) * 6.2) * exp(-a1 * 0.4) * 0.7;
+      h += b1;
+      slope += b1 * sign(dist - r1) * -6.2;
+    }
+    float a2 = age - 0.84;
+    if (a2 > 0.0) {
+      float r2 = a2 * 1.15;
+      float b2 = exp(-abs(dist - r2) * 6.2) * exp(-a2 * 0.4) * 0.45;
+      h += b2;
+      slope += b2 * sign(dist - r2) * -6.2;
+    }
+    return vec3(h * 0.055, dir.x * slope * 0.055, dir.y * slope * 0.055);
+  }
 
   void main() {
+    vec2 xz = (modelMatrix * vec4(position.x, 0.0, position.z, 1.0)).xz;
+    float calm = smoothstep(-0.2, 0.9, sin(uTime * 0.15));
     float x = position.x;
     float z = position.z;
     float h =
-      sin(x * 0.31 - uTime * 1.35) * 0.07 +
-      sin(x * 0.68 - uTime * 1.9 + z * 0.22) * 0.03 +
-      sin(x * 1.35 - uTime * 2.6 + z * 0.55) * 0.012;
+      calm * sin(x * 0.4 + z * 0.32) * 0.012 +
+      calm * sin(x * 1.1 - z * 0.7 + uTime * 0.32) * 0.005;
     float dx =
-      cos(x * 0.31 - uTime * 1.35) * 0.31 * 0.07 +
-      cos(x * 0.68 - uTime * 1.9 + z * 0.22) * 0.68 * 0.03 +
-      cos(x * 1.35 - uTime * 2.6 + z * 0.55) * 1.35 * 0.012;
+      calm * cos(x * 0.4 + z * 0.32) * 0.4 * 0.012 +
+      calm * cos(x * 1.1 - z * 0.7 + uTime * 0.32) * 1.1 * 0.005;
     float dz =
-      cos(x * 0.68 - uTime * 1.9 + z * 0.22) * 0.22 * 0.03 +
-      cos(x * 1.35 - uTime * 2.6 + z * 0.55) * 0.55 * 0.012;
-    vec3 pos = vec3(x, position.y + h, z);
+      calm * cos(x * 0.4 + z * 0.32) * 0.32 * 0.012 +
+      calm * cos(x * 1.1 - z * 0.7 + uTime * 0.32) * -0.7 * 0.005;
+    float ripple = 0.0;
+    for (int i = 0; i < 5; i++) {
+      vec3 w = wake(xz, uWakes[i], uWakeOn[i]);
+      h += w.x;
+      dx += w.y;
+      dz += w.z;
+      ripple += abs(w.x);
+    }
+    vec3 s = splashRings(xz);
+    h += s.x;
+    dx += s.y;
+    dz += s.z;
+    ripple += abs(s.x);
+    vec3 pos = vec3(position.x, position.y + h, position.z);
     vec4 world = modelMatrix * vec4(pos, 1.0);
     vWorld = world.xyz;
     vHeight = h;
+    vRipple = ripple;
     vNormal = normalize(mat3(modelMatrix) * vec3(-dx, 1.0, -dz));
     gl_Position = projectionMatrix * viewMatrix * world;
   }
@@ -112,6 +154,7 @@ const riverFragment = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vHeight;
+  varying float vRipple;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -129,11 +172,9 @@ const riverFragment = /* glsl */ `
   }
 
   void main() {
-    vec2 flow = vWorld.xz;
-    flow.x -= uTime * 2.15;
-    float nA = noise(flow * 0.55);
-    float nB = noise(flow * 1.7 + 8.0);
-    float nC = noise(vec2(flow.x * 0.85, flow.y * 4.8));
+    vec2 still = vWorld.xz;
+    float nA = noise(still * 0.22 + vec2(uTime * 0.025, uTime * 0.018));
+    float nB = noise(still * 0.7 + 4.0);
     vec3 ripple = vec3((nA - 0.5) * 0.55, 0.0, (nB - 0.5) * 0.4);
     vec3 N = normalize(vNormal + ripple);
     vec3 V = normalize(uCamera - vWorld);
@@ -142,26 +183,102 @@ const riverFragment = /* glsl */ `
     vec3 H = normalize(uLight + V);
     float sun = pow(max(dot(N, H), 0.0), 260.0);
     float sheen = pow(max(dot(N, H), 0.0), 48.0);
-    vec3 refr = mix(uDeep, uShallow, clamp(0.25 + nA * 0.55, 0.0, 1.0));
-    refr = mix(refr, uBed, pow(ndv, 1.6) * 0.28);
-    vec3 col = mix(refr, uSky, fresnel * 0.8);
-    col += vec3(1.0, 0.96, 0.88) * (sun * 1.05 + sheen * 0.18);
-    float crest = smoothstep(0.04, 0.085, vHeight);
-    float foam = max(crest * smoothstep(0.55, 0.82, nC), smoothstep(0.78, 0.93, nC) * 0.28);
-    col = mix(col, vec3(0.78, 0.9, 0.88), foam);
+    vec3 tint = mix(uShallow, uDeep, 0.5);
+    vec3 col = mix(tint, vec3(0.78, 0.92, 0.9), fresnel * 0.8);
+    col += vec3(1.0, 0.97, 0.9) * (sun * 0.95 + sheen * 0.28);
+    col = mix(col, vec3(0.86, 0.97, 0.95), clamp(vRipple * 14.0, 0.0, 0.55));
     float fog = smoothstep(18.0, 60.0, distance(uCamera, vWorld));
     col = mix(col, uSky, fog);
-    float alpha = mix(0.58, 0.92, fresnel);
-    alpha = mix(alpha, 0.9, foam);
+    float alpha = mix(0.46, 0.72, fresnel);
+    alpha = mix(alpha, 0.78, clamp(vRipple * 8.0, 0.0, 1.0));
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `
 
+const ROCKS: Array<[number, number, number, number, string]> = [
+  [-6, 2.4, 0.42, 0.55, '#6d675e'],
+  [4, -5.2, 0.55, 0.7, '#7a7368'],
+  [11, 6.1, 0.32, 0.4, '#5c574f'],
+  [16.2, -3.4, 0.48, 0.6, '#847b70'],
+  [22, 4.6, 0.36, 0.5, '#6a645b'],
+  [28.5, -6.4, 0.6, 0.75, '#756e64'],
+  [33, 2.2, 0.28, 0.38, '#8a8174'],
+  [39, -4.8, 0.5, 0.62, '#645e56'],
+  [46, 5.5, 0.4, 0.5, '#716a60'],
+  [-2, -7.2, 0.34, 0.45, '#7d766b'],
+  [8.5, 8.4, 0.46, 0.58, '#5e5952'],
+  [41.5, 7.2, 0.3, 0.42, '#847c71'],
+]
+
+const WEEDS: Array<[number, number]> = [
+  [-8, -2.2],
+  [1, 3.6],
+  [7, -6.5],
+  [14, 1.4],
+  [19, -4.2],
+  [25, 5.8],
+  [31, -2.6],
+  [36, 3.1],
+  [43, -5.4],
+  [48, 1.8],
+  [12, 7.6],
+  [27, 8.2],
+]
+
+function RiverBed() {
+  const weeds = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    const group = weeds.current
+    if (!group) return
+    group.children.forEach((child, index) => {
+      child.rotation.z = Math.sin(clock.elapsedTime * 0.7 + index * 0.8) * 0.12
+    })
+  })
+  return (
+    <group>
+      <ToonMesh position={[18, -2.16, 0]} color="#c6a56b">
+        <boxGeometry args={[76, 0.32, 28]} />
+      </ToonMesh>
+      <ToonMesh position={[6, -1.98, -4]} scale={[3.2, 0.08, 2.2]} color="#b08958" outline={0}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </ToonMesh>
+      <ToonMesh position={[30, -1.98, 3.5]} scale={[4, 0.08, 2.6]} color="#d2b27a" outline={0}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </ToonMesh>
+      <ToonMesh position={[44, -1.98, -6]} scale={[2.4, 0.08, 1.8]} color="#a98452" outline={0}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </ToonMesh>
+      {ROCKS.map(([x, z, sx, sz, color]) => (
+        <ToonMesh key={`${x}:${z}`} position={[x, -1.86, z]} scale={[sx, sx * 0.55, sz]} color={color} outline={1.6}>
+          <sphereGeometry args={[0.5, 7, 5]} />
+        </ToonMesh>
+      ))}
+      <group ref={weeds}>
+        {WEEDS.map(([x, z]) => (
+          <group key={`${x}:${z}`} position={[x, -1.98, z]}>
+            {[-0.1, 0, 0.1].map((offset, index) => (
+              <ToonMesh
+                key={offset}
+                position={[offset, 0.22, offset * 0.4]}
+                rotation={[0.12 * (index - 1), 0, 0.08 * (index - 1)]}
+                color={index === 1 ? '#2f7a48' : '#4c9a62'}
+                outline={1.3}
+              >
+                <coneGeometry args={[0.045, 0.48, 5]} />
+              </ToonMesh>
+            ))}
+          </group>
+        ))}
+      </group>
+    </group>
+  )
+}
+
 function Current() {
   const geometry = useMemo(() => {
-    const geo = new PlaneGeometry(74, 12.6, 80, 18)
+    const geo = new PlaneGeometry(74, 24, 80, 24)
     geo.rotateX(-Math.PI / 2)
     return geo
   }, [])
@@ -178,6 +295,10 @@ function Current() {
           uDeep: { value: new Color('#042f38') },
           uShallow: { value: new Color('#1a8d84') },
           uBed: { value: new Color('#3d4638') },
+          uWakes: { value: Array.from({ length: 5 }, () => new Vector2()) },
+          uWakeOn: { value: [0, 0, 0, 0, 0] },
+          uSplashPos: { value: new Vector2() },
+          uSplashTime: { value: -100 },
         },
         vertexShader: riverVertex,
         fragmentShader: riverFragment,
@@ -198,6 +319,17 @@ function Current() {
     const mat = shader.current
     mat.uniforms.uTime.value = clock.elapsedTime
     mat.uniforms.uCamera.value.copy(camera.position)
+    const wakes = mat.uniforms.uWakes.value as Vector2[]
+    const wakeOn = mat.uniforms.uWakeOn.value as number[]
+    for (let i = 0; i < fishWakes.length; i += 1) {
+      wakes[i].set(fishWakes[i].x, fishWakes[i].z)
+      wakeOn[i] = fishWakes[i].on
+    }
+    wakes[4].set(passerWake.x, passerWake.z)
+    wakeOn[4] = passerWake.on
+    const splashPos = mat.uniforms.uSplashPos.value as Vector2
+    splashPos.set(splash.x, splash.z)
+    mat.uniforms.uSplashTime.value = splash.time
   })
 
   return (
@@ -232,6 +364,9 @@ function FishSchool() {
       const arc = jumping ? Math.sin(jumpP * Math.PI) : 0
       const bob = Math.sin(t * 2.2 + spec.phase) * 0.05
       body.position.set(x, SWIM_Y + bob + arc * 1.25, spec.z)
+      fishWakes[i].x = x
+      fishWakes[i].z = spec.z
+      fishWakes[i].on = 1
       body.rotation.set(0, spec.speed > 0 ? 0 : Math.PI, arc === 0 ? 0 : Math.cos(jumpP * Math.PI) * 0.85 * Math.sign(spec.speed))
       if (ring) {
         const splash = jumping && (jumpP < 0.22 || jumpP > 0.78)
@@ -275,63 +410,3 @@ function FishSchool() {
   )
 }
 
-function Pylon({ x, z }: { x: number; z: number }) {
-  const lean = z > 0 ? -1 : 1
-  return (
-    <group position={[x, -1.05, z]}>
-      <ToonMesh position={[0, 2.5, 0]} color="#343d49">
-        <boxGeometry args={[0.28, 5, 0.28]} />
-      </ToonMesh>
-      <ToonMesh position={[0.5 * lean, 4.9, 0]} color="#242b34">
-        <boxGeometry args={[1.15, 0.08, 0.08]} />
-      </ToonMesh>
-      <ToonMesh
-        position={[0.95 * lean, 4.75, 0]}
-        color="#141820"
-        emissive="#ffb020"
-        emissiveIntensity={0.75}
-        outline={1.5}
-      >
-        <boxGeometry args={[0.22, 0.12, 0.16]} />
-      </ToonMesh>
-    </group>
-  )
-}
-
-function PipeRack({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      {[0, 0.32, 0.64].map((y) => (
-        <ToonMesh key={y} position={[0, y, 0]} rotation={[0, 0, Math.PI / 2]} color="#5a6572" outline={2}>
-          <cylinderGeometry args={[0.12, 0.12, 3.4, 8]} />
-        </ToonMesh>
-      ))}
-      {[-1.4, 1.4].map((x) => (
-        <ToonMesh key={x} position={[x, 0.4, 0]} color="#2e3642" outline={2}>
-          <boxGeometry args={[0.12, 1.1, 0.7]} />
-        </ToonMesh>
-      ))}
-    </group>
-  )
-}
-
-function Crane() {
-  return (
-    <group position={[44.5, 0, 0]}>
-      {([-1, 1] as const).map((side) => (
-        <ToonMesh key={side} position={[0, 1.45, side * 8.3]} color="#3a434e">
-          <boxGeometry args={[0.4, 5.5, 0.4]} />
-        </ToonMesh>
-      ))}
-      <ToonMesh position={[0, 4.1, 0]} color="#4a5562">
-        <boxGeometry args={[0.7, 0.35, 17]} />
-      </ToonMesh>
-      <ToonMesh position={[0, 3.6, 1.2]} color="#232a33" outline={2}>
-        <boxGeometry args={[0.2, 0.7, 0.2]} />
-      </ToonMesh>
-      <ToonMesh position={[0, 2.4, 1.2]} color="#8a939e" outline={1.8}>
-        <boxGeometry args={[0.55, 0.16, 0.55]} />
-      </ToonMesh>
-    </group>
-  )
-}

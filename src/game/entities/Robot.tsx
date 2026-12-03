@@ -23,6 +23,7 @@ import { toonGradient } from '../toon'
 import { readMoveAxes, useGameStore } from '../../store/useGameStore'
 import { moveBasis } from '../cameraRig'
 import { DROWN_FLOAT, DROWN_SINK, DROWN_TOTAL, drown, resetDrown } from '../drown'
+import { splash } from '../waterWakes'
 import { level1 } from '../levels/level1'
 import { robotBodyRef } from '../robotBody'
 import { ToonMesh } from './ToonMesh'
@@ -81,6 +82,9 @@ export function Robot() {
       drown.x = translation.x
       drown.y = translation.y
       drown.z = translation.z
+      splash.x = translation.x
+      splash.z = translation.z
+      splash.time = clock.elapsedTime
       rigidBody.setGravityScale(0, true)
       rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
       rigidBody.setAngvel({ x: 0, y: 0, z: 0 }, true)

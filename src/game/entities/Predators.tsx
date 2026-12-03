@@ -14,92 +14,103 @@ const BUBBLES = [
   { delay: 0.46, drift: 0.18, rise: 1.1 },
 ]
 
+const RIVER = { minX: -14, maxX: 50, minZ: -7.5, maxZ: 7.5 }
+
 type Swim = {
-  active: boolean
   x: number
   y: number
   z: number
   heading: number
   speed: number
-  delay: number
   phase: number
-  orbit: number
+  aimX: number
+  aimZ: number
 }
 
-function blankSwim(): Swim {
+function resident(index: number): Swim {
+  const lane = [-5.2, 0.6, 4.8][index] ?? 0
   return {
-    active: false,
-    x: 0,
-    y: -1.85,
-    z: 0,
-    heading: 0,
-    speed: 1.1,
-    delay: 0,
-    phase: 0,
-    orbit: 0,
+    x: -4 + index * 16,
+    y: -1.84,
+    z: lane,
+    heading: index === 1 ? Math.PI : 0,
+    speed: 0.78 + index * 0.12,
+    phase: index * 2.1,
+    aimX: 14 + index * 8,
+    aimZ: lane,
   }
+}
+
+function nextPatrol(fromX: number, fromZ: number) {
+  const dir = Math.random() < 0.5 ? 1 : -1
+  let x = fromX + dir * (9 + Math.random() * 12)
+  x = Math.min(RIVER.maxX, Math.max(RIVER.minX, x))
+  if (Math.abs(x - fromX) < 5) x = fromX > 18 ? fromX - 12 : fromX + 12
+  const z = Math.min(RIVER.maxZ, Math.max(RIVER.minZ, fromZ + (Math.random() - 0.5) * 6))
+  return { x, z }
 }
 
 export function Predators() {
   const sharks = useRef<Array<Group | null>>([])
   const bubbles = useRef<Array<Group | null>>([])
-  const swim = useRef<Swim[]>(Array.from({ length: SHARK_COUNT }, blankSwim))
-  const latched = useRef(false)
+  const swim = useRef<Swim[]>(Array.from({ length: SHARK_COUNT }, (_, index) => resident(index)))
+  const hunting = useRef(false)
 
   useFrame(({ clock }, dt) => {
     const frame = Math.min(dt, 0.05)
-    if (drown.active && !latched.current) {
-      latched.current = true
-      const count = 1 + Math.floor(Math.random() * SHARK_COUNT)
-      const order = [0, 1, 2].sort(() => Math.random() - 0.5)
-      swim.current.forEach((shark, index) => {
-        shark.active = order.indexOf(index) < count
-        const angle = Math.random() * Math.PI * 2
-        const dist = 3.4 + Math.random() * 2.2
-        shark.x = drown.x + Math.cos(angle) * dist
-        shark.z = drown.z + Math.sin(angle) * dist
-        shark.y = -1.86
-        shark.heading = Math.atan2(-(drown.z - shark.z), drown.x - shark.x)
-        shark.speed = 0.95 + Math.random() * 0.55
-        shark.delay = Math.random() * 0.85
-        shark.phase = Math.random() * Math.PI * 2
-        shark.orbit = Math.random() * Math.PI * 2
+    const time = clock.elapsedTime
+    if (hunting.current && !drown.active) {
+      swim.current.forEach((state) => {
+        const aim = nextPatrol(state.x, state.z)
+        state.aimX = aim.x
+        state.aimZ = aim.z
       })
     }
-    if (!drown.active) latched.current = false
+    hunting.current = drown.active
 
-    const age = drown.age
     swim.current.forEach((state, index) => {
       const shark = sharks.current[index]
       if (!shark) return
-      const moving = drown.active && state.active && age > state.delay
-      shark.visible = moving
-      if (!moving) return
-      const cruise = age * 0.42 + state.orbit
-      const aimX = drown.x + Math.cos(cruise) * 1.25
-      const aimZ = drown.z + Math.sin(cruise) * 0.95
+      shark.visible = true
+      let aimX = state.aimX
+      let aimZ = state.aimZ
+      let pace = state.speed
+      if (drown.active) {
+        const cruise = drown.age * 0.35 + state.phase
+        aimX = drown.x + Math.cos(cruise) * (0.85 + index * 0.28)
+        aimZ = drown.z + Math.sin(cruise) * 0.7
+        pace = state.speed * 1.45
+      } else if (Math.hypot(aimX - state.x, aimZ - state.z) < 1.5) {
+        const aim = nextPatrol(state.x, state.z)
+        state.aimX = aim.x
+        state.aimZ = aim.z
+        aimX = aim.x
+        aimZ = aim.z
+      }
       const desired = Math.atan2(-(aimZ - state.z), aimX - state.x)
       const turn = Math.atan2(Math.sin(desired - state.heading), Math.cos(desired - state.heading))
-      state.heading += turn * Math.min(1, frame * 1.35)
-      state.heading += Math.sin(age * 0.85 + state.phase) * frame * 0.22
-      const step = state.speed * frame
+      state.heading += turn * Math.min(1, frame * 1.2)
+      state.heading += Math.sin(time * 0.7 + state.phase) * frame * 0.16
+      const step = pace * frame
       state.x += Math.cos(state.heading) * step
       state.z += -Math.sin(state.heading) * step
-      state.y = -1.84 + Math.sin(age * 1.15 + state.phase) * 0.07
+      state.x = Math.min(RIVER.maxX, Math.max(RIVER.minX, state.x))
+      state.z = Math.min(RIVER.maxZ, Math.max(RIVER.minZ, state.z))
+      state.y = -1.84 + Math.sin(time * 0.9 + state.phase) * 0.06
       shark.position.set(state.x, state.y, state.z)
       shark.rotation.y = state.heading
       const body = shark.getObjectByName('body')
       const tail = shark.getObjectByName('tail')
       if (body) {
-        body.rotation.z = Math.sin(age * 1.6 + state.phase) * 0.06 - turn * 0.25
-        body.rotation.x = Math.sin(age * 1.15 + state.phase) * 0.05
+        body.rotation.z = Math.sin(time * 1.4 + state.phase) * 0.05 - turn * 0.25
+        body.rotation.x = Math.sin(time * 0.9 + state.phase) * 0.04
       }
       if (tail) {
-        tail.rotation.y = Math.sin(clock.elapsedTime * 3.4 + state.phase) * 0.42
+        tail.rotation.y = Math.sin(time * 3.2 + state.phase) * 0.42
       }
     })
 
-    const bubbleAge = age - DROWN_FLOAT - DROWN_SINK
+    const bubbleAge = drown.age - DROWN_FLOAT - DROWN_SINK
     bubbles.current.forEach((bubble, index) => {
       if (!bubble) return
       const spec = BUBBLES[index]
