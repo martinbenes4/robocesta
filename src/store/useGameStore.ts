@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { level1 } from '../game/levels/level1'
+import { levelAt, levels } from '../game/levels'
 
 export type LevelStatus = 'playing' | 'won'
 
@@ -8,6 +8,7 @@ type Axes = { x: number; y: number }
 type GameState = {
   stars: number
   totalStars: number
+  level: number
   status: LevelStatus
   collected: Record<string, boolean>
   restartToken: number
@@ -17,6 +18,7 @@ type GameState = {
   jumpKey: boolean
   collectStar: (id: string) => void
   reachGoal: () => void
+  nextLevel: () => void
   restart: () => void
   setJoystick: (x: number, y: number) => void
   setKeyboard: (x: number, y: number) => void
@@ -26,7 +28,8 @@ type GameState = {
 
 export const useGameStore = create<GameState>((set) => ({
   stars: 0,
-  totalStars: level1.stars.length,
+  totalStars: levels[0].stars.length,
+  level: 1,
   status: 'playing',
   collected: {},
   restartToken: 0,
@@ -44,11 +47,25 @@ export const useGameStore = create<GameState>((set) => ({
     }),
   reachGoal: () =>
     set((state) => (state.status === 'playing' ? { status: 'won' } : state)),
+  nextLevel: () =>
+    set((state) => {
+      if (state.status !== 'won' || state.level >= levels.length) return state
+      const level = state.level + 1
+      return {
+        level,
+        stars: 0,
+        collected: {},
+        status: 'playing',
+        totalStars: levelAt(level).stars.length,
+        restartToken: state.restartToken + 1,
+      }
+    }),
   restart: () =>
     set((state) => ({
       stars: 0,
       collected: {},
       status: 'playing',
+      totalStars: levelAt(state.level).stars.length,
       restartToken: state.restartToken + 1,
     })),
   setJoystick: (x, y) => set({ joystick: { x, y } }),

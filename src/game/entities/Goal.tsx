@@ -14,7 +14,7 @@ function isPlayer(userData: unknown) {
   )
 }
 
-export function Goal({ position }: { position: Vec3 }) {
+export function Goal({ position, yaw = 0 }: { position: Vec3; yaw?: number }) {
   const pending = useRef(false)
   const won = useGameStore((state) => state.status === 'won')
 
@@ -25,7 +25,7 @@ export function Goal({ position }: { position: Vec3 }) {
   }, -1)
 
   return (
-    <group position={position}>
+    <group position={position} rotation={[0, yaw, 0]}>
       <RigidBody
         type="fixed"
         sensor

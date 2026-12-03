@@ -29,5 +29,6 @@ export type LevelData = {
   platforms: PlatformData[]
   movingPlatforms: MovingPlatformData[]
   stars: PickupData[]
-  goal: { position: Vec3 }
+  goal: { position: Vec3; yaw?: number }
+  water: { center: [number, number]; size: [number, number] }
 }

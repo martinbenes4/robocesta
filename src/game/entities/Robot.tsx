@@ -24,7 +24,7 @@ import { readMoveAxes, useGameStore } from '../../store/useGameStore'
 import { moveBasis } from '../cameraRig'
 import { DROWN_FLOAT, DROWN_SINK, DROWN_TOTAL, drown, resetDrown } from '../drown'
 import { splash } from '../waterWakes'
-import { level1 } from '../levels/level1'
+import { levelAt } from '../levels'
 import { robotBodyRef } from '../robotBody'
 import { ToonMesh } from './ToonMesh'
 
@@ -75,7 +75,7 @@ export function Robot() {
     const state = useGameStore.getState()
     const translation = rigidBody.translation()
 
-    if (translation.y < level1.fallY && !fell.current) {
+    if (translation.y < levelAt(state.level).fallY && !fell.current) {
       fell.current = true
       drown.active = true
       drown.age = 0
@@ -373,7 +373,7 @@ export function Robot() {
           body.current = node
           robotBodyRef.current = node
         }}
-        position={level1.spawn}
+        position={levelAt(useGameStore.getState().level).spawn}
         colliders={false}
         lockRotations
         ccd

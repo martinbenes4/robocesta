@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { levels } from '../game/levels'
 import { useGameStore } from '../store/useGameStore'
 
 export function TouchControls() {
   const stars = useGameStore((state) => state.stars)
   const totalStars = useGameStore((state) => state.totalStars)
+  const level = useGameStore((state) => state.level)
   const status = useGameStore((state) => state.status)
   const restart = useGameStore((state) => state.restart)
+  const nextLevel = useGameStore((state) => state.nextLevel)
+  const hasNext = level < levels.length
 
   useKeyboard()
 
@@ -13,7 +17,7 @@ export function TouchControls() {
     <div className="pointer-events-none absolute inset-0 z-20 touch-none select-none">
       <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
-          ★ {stars}/{totalStars}
+          Level {level} · ★ {stars}/{totalStars}
         </div>
         <button
           type="button"
@@ -34,7 +38,7 @@ export function TouchControls() {
       {status === 'won' && (
         <div className="absolute inset-0 flex items-center justify-center p-6">
           <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-white/95 px-8 py-7 text-center shadow-2xl">
-            <p className="text-sm font-bold tracking-wide text-amber-600">LEVEL 1</p>
+            <p className="text-sm font-bold tracking-wide text-amber-600">LEVEL {level}</p>
             <h2 className="mt-1 text-3xl font-black text-slate-900">Cíl!</h2>
             <p className="mt-2 text-slate-600">
               Robůtek dorazil do brány. Hvězdičky: {stars}/{totalStars}
@@ -42,9 +46,9 @@ export function TouchControls() {
             <button
               type="button"
               className="mt-5 w-full rounded-full bg-amber-400 px-5 py-3 text-lg font-black text-amber-950 shadow-[0_6px_0_0_#c2410c] active:translate-y-0.5 active:shadow-[0_3px_0_0_#c2410c]"
-              onClick={restart}
+              onClick={hasNext ? nextLevel : restart}
             >
-              Hrát znovu
+              {hasNext ? 'Level 2' : 'Hrát znovu'}
             </button>
           </div>
         </div>

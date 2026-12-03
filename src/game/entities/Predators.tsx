@@ -208,13 +208,13 @@ function Shark() {
           </ToonMesh>
         </group>
       ))}
-      {[0.09, -0.09].map((z) => (
+      {[0.048, -0.048].map((z) => (
         <group key={z}>
-          <ToonMesh position={[0.48, 0.045, z]} color="#e7eef3" outline={0.7}>
-            <sphereGeometry args={[0.038, 8, 8]} />
+          <ToonMesh position={[0.5, 0.04, z]} color="#e7eef3" outline={0}>
+            <sphereGeometry args={[0.02, 8, 8]} />
           </ToonMesh>
-          <ToonMesh position={[0.505, 0.045, z * 1.08]} color="#141820" outline={0}>
-            <sphereGeometry args={[0.018, 6, 6]} />
+          <ToonMesh position={[0.514, 0.04, z]} color="#141820" outline={0}>
+            <sphereGeometry args={[0.009, 6, 6]} />
           </ToonMesh>
         </group>
       ))}

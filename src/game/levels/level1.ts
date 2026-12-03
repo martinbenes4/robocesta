@@ -65,4 +65,5 @@ export const level1: LevelData = {
     { id: 'star-move', position: [31, 2.75, 0] },
   ],
   goal: { position: [39.6, 1.6, 0] },
+  water: { center: [18, 0], size: [74, 24] },
 }

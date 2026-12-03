@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Color, PlaneGeometry, ShaderMaterial, Vector2, Vector3, type Group, type Mesh } from 'three'
-import { level1 } from './levels/level1'
+import { levelAt } from './levels'
+import { useGameStore } from '../store/useGameStore'
 import { fishWakes, passerWake, splash } from './waterWakes'
 import { Goal } from './entities/Goal'
 import { MovingPlatform, Platform } from './entities/Platforms'
@@ -25,28 +26,29 @@ function inOpenWater(x: number) {
 }
 
 export function Level() {
+  const course = levelAt(useGameStore((state) => state.level))
   return (
     <group>
-      <Yard />
-      {level1.platforms.map((platform) => (
+      <Yard water={course.water} bend={course.id === 'level-2'} />
+      {course.platforms.map((platform) => (
         <Platform key={platform.id} {...platform} />
       ))}
-      {level1.movingPlatforms.map((platform) => (
+      {course.movingPlatforms.map((platform) => (
         <MovingPlatform key={platform.id} {...platform} />
       ))}
-      {level1.stars.map((star) => (
+      {course.stars.map((star) => (
         <Star key={star.id} {...star} />
       ))}
-      <Goal position={level1.goal.position} />
+      <Goal position={course.goal.position} yaw={course.goal.yaw ?? 0} />
     </group>
   )
 }
 
-function Yard() {
+function Yard({ water, bend }: { water: { center: [number, number]; size: [number, number] }; bend: boolean }) {
   return (
     <group>
-      <RiverBed />
-      <Current />
+      <RiverBed water={water} bend={bend} />
+      <Current water={water} />
       <FishSchool />
       <Passers />
       <Predators />
@@ -227,19 +229,74 @@ const WEEDS: Array<[number, number]> = [
   [27, 8.2],
 ]
 
-function RiverBed() {
+const KELP: Array<[number, number, string]> = [
+  [-10, 1.4, '#1f6b45'],
+  [3, -2.6, '#2f8a55'],
+  [9.5, 5.4, '#3d7a48'],
+  [17.8, -6.2, '#246b3c'],
+  [24, 2.2, '#1e7a4a'],
+  [34.5, -4.2, '#4a8f4e'],
+  [45, 3.6, '#2a6840'],
+]
+
+const CORALS: Array<[number, number, string, string]> = [
+  [-12, 4.2, '#e07a8a', '#f2b3bc'],
+  [2.4, 6.6, '#e08a4a', '#f0c09a'],
+  [13.2, -1.6, '#b46b9a', '#e0b0cc'],
+  [20, 3.4, '#e07a6a', '#f3c2b4'],
+  [29.5, -1.4, '#d98a3a', '#f0c48a'],
+  [37.2, 5.1, '#c46a88', '#f0b8c8'],
+  [46.5, -6.6, '#a86b9a', '#e4b6d4'],
+  [8.2, -7.6, '#e0a060', '#f3d2b0'],
+]
+
+const BEND_KELP: Array<[number, number, string]> = [
+  [12, 11, '#1f6b45'],
+  [24, 15, '#2f8a55'],
+  [7, 18, '#246b3c'],
+  [23, 23, '#3d7a48'],
+]
+
+const BEND_CORALS: Array<[number, number, string, string]> = [
+  [15, 17, '#e07a8a', '#f2b3bc'],
+  [26, 9, '#e08a4a', '#f0c09a'],
+  [6, 13, '#a86b9a', '#e4b6d4'],
+]
+
+function RiverBed({
+  water,
+  bend,
+}: {
+  water: { center: [number, number]; size: [number, number] }
+  bend: boolean
+}) {
   const weeds = useRef<Group>(null)
+  const garden = useRef<Group>(null)
   useFrame(({ clock }) => {
-    const group = weeds.current
-    if (!group) return
-    group.children.forEach((child, index) => {
-      child.rotation.z = Math.sin(clock.elapsedTime * 0.7 + index * 0.8) * 0.12
+    const time = clock.elapsedTime
+    weeds.current?.children.forEach((child, index) => {
+      child.rotation.z = Math.sin(time * 0.85 + index * 0.8) * 0.2
+      child.rotation.x = Math.cos(time * 0.7 + index) * 0.08
+    })
+    garden.current?.children.forEach((plant, index) => {
+      const coral = plant.name === 'coral'
+      const amp = coral ? 0.045 : 0.07
+      const wave = Math.sin(time * (coral ? 0.5 : 0.95) + index * 0.85)
+      const cross = Math.cos(time * 0.72 + index * 1.1)
+      let part = 0
+      plant.traverse((node) => {
+        if (node.name !== 'seg') return
+        part += 1
+        const lean = node.userData as { leanX?: number; leanZ?: number }
+        node.rotation.z = (lean.leanZ ?? 0) + wave * amp * part
+        node.rotation.x = (lean.leanX ?? 0) + cross * amp * 0.7 * part
+      })
     })
   })
   return (
     <group>
-      <ToonMesh position={[18, -2.16, 0]} color="#c6a56b">
-        <boxGeometry args={[76, 0.32, 28]} />
+      <ToonMesh position={[water.center[0], -2.16, water.center[1]]} color="#c6a56b">
+        <boxGeometry args={[water.size[0] + 2, 0.32, water.size[1] + 4]} />
       </ToonMesh>
       <ToonMesh position={[6, -1.98, -4]} scale={[3.2, 0.08, 2.2]} color="#b08958" outline={0}>
         <sphereGeometry args={[1, 8, 6]} />
@@ -255,6 +312,22 @@ function RiverBed() {
           <sphereGeometry args={[0.5, 7, 5]} />
         </ToonMesh>
       ))}
+      <group ref={garden}>
+        {KELP.map(([x, z, color]) => (
+          <Kelp key={`kelp-${x}:${z}`} x={x} z={z} color={color} />
+        ))}
+        {CORALS.map(([x, z, color, tip], index) => (
+          <Coral key={`coral-${x}:${z}`} x={x} z={z} color={color} tip={tip} fan={index % 3 === 0} />
+        ))}
+        {bend
+          ? BEND_KELP.map(([x, z, color]) => <Kelp key={`bend-kelp-${x}:${z}`} x={x} z={z} color={color} />)
+          : null}
+        {bend
+          ? BEND_CORALS.map(([x, z, color, tip], index) => (
+              <Coral key={`bend-coral-${x}:${z}`} x={x} z={z} color={color} tip={tip} fan={index === 0} />
+            ))
+          : null}
+      </group>
       <group ref={weeds}>
         {WEEDS.map(([x, z]) => (
           <group key={`${x}:${z}`} position={[x, -1.98, z]}>
@@ -276,12 +349,71 @@ function RiverBed() {
   )
 }
 
-function Current() {
+function Kelp({ x, z, color }: { x: number; z: number; color: string }) {
+  return (
+    <group name="kelp" position={[x, -1.98, z]}>
+      {[-0.06, 0.05].map((offset) => (
+        <group key={offset} position={[offset, 0, offset * 0.6]}>
+          <group name="seg">
+            <ToonMesh position={[0, 0.08, 0]} color={color} outline={1.1}>
+              <cylinderGeometry args={[0.02, 0.034, 0.16, 5]} />
+            </ToonMesh>
+            <group name="seg" position={[0, 0.15, 0]}>
+              <ToonMesh position={[0, 0.075, 0]} color={color} outline={1}>
+                <cylinderGeometry args={[0.015, 0.026, 0.15, 5]} />
+              </ToonMesh>
+              <group name="seg" position={[0, 0.14, 0]}>
+                <ToonMesh position={[0, 0.07, 0]} color="#8fbf62" outline={0.9}>
+                  <cylinderGeometry args={[0.01, 0.02, 0.14, 5]} />
+                </ToonMesh>
+              </group>
+            </group>
+          </group>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function Coral({ x, z, color, tip, fan }: { x: number; z: number; color: string; tip: string; fan: boolean }) {
+  const arms: Array<[number, number, number, number]> = [
+    [0.05, 0.04, -0.25, 0.15],
+    [-0.04, 0.06, 0.3, -0.1],
+    [0.07, -0.03, 0.05, 0.35],
+    [-0.06, -0.05, -0.15, -0.28],
+  ]
+  return (
+    <group name="coral" position={[x, -1.96, z]}>
+      <ToonMesh position={[0, 0.05, 0]} scale={[0.18, 0.1, 0.16]} color={tip} outline={1.1}>
+        <sphereGeometry args={[0.55, 7, 5]} />
+      </ToonMesh>
+      {fan ? (
+        <group name="seg" position={[0, 0.08, 0]} userData={{ leanX: 0.1, leanZ: -0.15 }}>
+          <ToonMesh position={[0, 0.12, 0]} color={color} outline={1}>
+            <boxGeometry args={[0.025, 0.24, 0.18]} />
+          </ToonMesh>
+        </group>
+      ) : null}
+      {arms.map(([ox, oz, leanZ, leanX]) => (
+        <group key={`${ox}:${oz}`} name="seg" position={[ox, 0.06, oz]} userData={{ leanX, leanZ }}>
+          <ToonMesh position={[0, 0.09, 0]} color={color} outline={1}>
+            <coneGeometry args={[0.04, 0.2, 5]} />
+          </ToonMesh>
+          <ToonMesh position={[0, 0.18, 0]} color={tip} outline={0.8}>
+            <sphereGeometry args={[0.035, 6, 5]} />
+          </ToonMesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function Current({ water }: { water: { center: [number, number]; size: [number, number] } }) {
   const geometry = useMemo(() => {
-    const geo = new PlaneGeometry(74, 24, 80, 24)
+    const geo = new PlaneGeometry(water.size[0], water.size[1], 64, 36)
     geo.rotateX(-Math.PI / 2)
     return geo
-  }, [])
+  }, [water.size])
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -334,7 +466,7 @@ function Current() {
 
   return (
     <mesh
-      position={[18, SURFACE, 0]}
+      position={[water.center[0], SURFACE, water.center[1]]}
       geometry={geometry}
       material={material}
       castShadow={false}

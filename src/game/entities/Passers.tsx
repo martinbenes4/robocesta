@@ -86,11 +86,130 @@ export function Passers() {
   })
 
   return (
-    <group ref={root} visible={false}>
+    <group>
+      <ResidentTurtles />
+      <group ref={root} visible={false}>
       <Whale />
       <Octopus />
       <DolphinSchool />
       <TurtleSchool />
+      </group>
+    </group>
+  )
+}
+
+const TURTLE_COUNT = 3
+const TURTLE_RIVER = { minX: -12, maxX: 48, minZ: -6.5, maxZ: 6.5 }
+
+type TurtleSwim = {
+  x: number
+  z: number
+  heading: number
+  speed: number
+  phase: number
+  aimX: number
+  aimZ: number
+}
+
+function residentTurtle(index: number): TurtleSwim {
+  const lane = [-4.4, 1.8, 5.6][index] ?? 0
+  return {
+    x: 4 + index * 14,
+    z: lane,
+    heading: index === 1 ? Math.PI : 0,
+    speed: 0.34 + index * 0.05,
+    phase: index * 1.6,
+    aimX: 18 + index * 7,
+    aimZ: lane,
+  }
+}
+
+function nextTurtleAim(fromX: number, fromZ: number) {
+  const dir = Math.random() < 0.5 ? 1 : -1
+  let x = fromX + dir * (7 + Math.random() * 10)
+  x = Math.min(TURTLE_RIVER.maxX, Math.max(TURTLE_RIVER.minX, x))
+  if (Math.abs(x - fromX) < 4) x = fromX > 16 ? fromX - 9 : fromX + 9
+  const z = Math.min(TURTLE_RIVER.maxZ, Math.max(TURTLE_RIVER.minZ, fromZ + (Math.random() - 0.5) * 4))
+  return { x, z }
+}
+
+function ResidentTurtles() {
+  const turtles = useRef<Array<Group | null>>([])
+  const swim = useRef<TurtleSwim[]>(Array.from({ length: TURTLE_COUNT }, (_, index) => residentTurtle(index)))
+
+  useFrame(({ clock }, dt) => {
+    const frame = Math.min(dt, 0.05)
+    const time = clock.elapsedTime
+    swim.current.forEach((state, index) => {
+      const turtle = turtles.current[index]
+      if (!turtle) return
+      if (Math.hypot(state.aimX - state.x, state.aimZ - state.z) < 1.2) {
+        const aim = nextTurtleAim(state.x, state.z)
+        state.aimX = aim.x
+        state.aimZ = aim.z
+      }
+      const desired = Math.atan2(-(state.aimZ - state.z), state.aimX - state.x)
+      const turn = Math.atan2(Math.sin(desired - state.heading), Math.cos(desired - state.heading))
+      state.heading += turn * Math.min(1, frame * 0.9)
+      const step = state.speed * frame
+      state.x += Math.cos(state.heading) * step
+      state.z += -Math.sin(state.heading) * step
+      state.x = Math.min(TURTLE_RIVER.maxX, Math.max(TURTLE_RIVER.minX, state.x))
+      state.z = Math.min(TURTLE_RIVER.maxZ, Math.max(TURTLE_RIVER.minZ, state.z))
+      turtle.position.set(state.x, -1.68 + Math.sin(time * 0.7 + state.phase) * 0.04, state.z)
+      turtle.rotation.y = state.heading
+      const flippers = turtle.getObjectByName('flippers')
+      flippers?.children.forEach((child, side) => {
+        child.rotation.x = Math.sin(time * 2.3 + state.phase) * (side === 0 ? 0.55 : -0.55)
+      })
+    })
+  })
+
+  return (
+    <group>
+      {Array.from({ length: TURTLE_COUNT }, (_, index) => (
+        <group
+          key={index}
+          ref={(node) => {
+            turtles.current[index] = node
+          }}
+        >
+          <TurtleBody />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function TurtleBody() {
+  return (
+    <group>
+      <ToonMesh position={[0, 0.05, 0]} scale={[0.78, 0.28, 0.86]} color="#3f6b45" outline={1.5}>
+        <sphereGeometry args={[0.26, 10, 8]} />
+      </ToonMesh>
+      <ToonMesh position={[0, 0.1, 0]} scale={[0.5, 0.16, 0.58]} color="#2d5336" outline={1.1}>
+        <sphereGeometry args={[0.2, 8, 6]} />
+      </ToonMesh>
+      <ToonMesh position={[0.18, 0.02, 0]} color="#c5b48a" outline={1.1}>
+        <sphereGeometry args={[0.075, 8, 8]} />
+      </ToonMesh>
+      <ToonMesh position={[0.23, 0.03, 0.025]} color="#141820" outline={0}>
+        <sphereGeometry args={[0.01, 6, 6]} />
+      </ToonMesh>
+      <ToonMesh position={[0.23, 0.03, -0.025]} color="#141820" outline={0}>
+        <sphereGeometry args={[0.01, 6, 6]} />
+      </ToonMesh>
+      <group name="flippers">
+        <ToonMesh position={[0.04, 0, 0.15]} rotation={[0, 0.45, 0]} color="#6d8a58" outline={1}>
+          <boxGeometry args={[0.2, 0.016, 0.07]} />
+        </ToonMesh>
+        <ToonMesh position={[0.04, 0, -0.15]} rotation={[0, -0.45, 0]} color="#6d8a58" outline={1}>
+          <boxGeometry args={[0.2, 0.016, 0.07]} />
+        </ToonMesh>
+      </group>
+      <ToonMesh position={[-0.16, 0.02, 0]} rotation={[0, 0, 0.5]} scale={[0.8, 0.35, 1]} color="#6d8a58" outline={0.8}>
+        <coneGeometry args={[0.045, 0.12, 4]} />
+      </ToonMesh>
     </group>
   )
 }
