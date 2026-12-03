@@ -15,7 +15,8 @@ export function TouchControls() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 touch-none select-none">
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <LookPad />
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
           Level {level} · ★ {stars}/{totalStars}
         </div>
@@ -32,11 +33,12 @@ export function TouchControls() {
         WASD pohyb · mezerník skok
       </p>
 
+      <LevelSelect />
       <Joystick />
       <JumpButton />
 
       {status === 'won' && (
-        <div className="absolute inset-0 flex items-center justify-center p-6">
+        <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
           <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-white/95 px-8 py-7 text-center shadow-2xl">
             <p className="text-sm font-bold tracking-wide text-amber-600">LEVEL {level}</p>
             <h2 className="mt-1 text-3xl font-black text-slate-900">Cíl!</h2>
@@ -48,12 +50,71 @@ export function TouchControls() {
               className="mt-5 w-full rounded-full bg-amber-400 px-5 py-3 text-lg font-black text-amber-950 shadow-[0_6px_0_0_#c2410c] active:translate-y-0.5 active:shadow-[0_3px_0_0_#c2410c]"
               onClick={hasNext ? nextLevel : restart}
             >
-              {hasNext ? 'Level 2' : 'Hrát znovu'}
+              {hasNext ? `Level ${level + 1}` : 'Hrát znovu'}
             </button>
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+function LevelSelect() {
+  const level = useGameStore((state) => state.level)
+  const selectLevel = useGameStore((state) => state.selectLevel)
+
+  return (
+    <div className="pointer-events-auto absolute top-[max(4.75rem,calc(env(safe-area-inset-top)+3.75rem))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-36 z-10 flex w-11 flex-col gap-1 overflow-y-auto touch-pan-y">
+      {levels.map((_, index) => {
+        const number = index + 1
+        const active = number === level
+        return (
+          <button
+            key={number}
+            type="button"
+            aria-label={`Level ${number}`}
+            className={`h-9 shrink-0 rounded-full text-sm font-black active:scale-95 ${
+              active
+                ? 'bg-amber-400 text-amber-950 shadow-[0_3px_0_0_#c2410c]'
+                : 'bg-slate-900/55 text-white'
+            }`}
+            onClick={() => selectLevel(number)}
+          >
+            {number}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function LookPad() {
+  const orbitCamera = useGameStore((state) => state.orbitCamera)
+  const last = useRef<{ x: number; y: number } | null>(null)
+
+  const end = () => {
+    last.current = null
+  }
+
+  return (
+    <div
+      aria-label="Pohled"
+      className="pointer-events-auto absolute inset-0"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        last.current = { x: event.clientX, y: event.clientY }
+      }}
+      onPointerMove={(event) => {
+        if (!last.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+        const dx = event.clientX - last.current.x
+        const dy = event.clientY - last.current.y
+        last.current = { x: event.clientX, y: event.clientY }
+        orbitCamera(dx * 0.005, dy * 0.003)
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    />
   )
 }
 
@@ -146,7 +207,7 @@ function Joystick() {
     <div
       ref={pad}
       aria-label="Joystick"
-      className="pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] h-36 w-36 rounded-full border-2 border-white/70 bg-white/25 shadow-lg backdrop-blur-sm"
+      className="pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 h-36 w-36 rounded-full border-2 border-white/70 bg-white/25 shadow-lg backdrop-blur-sm"
       onPointerDown={(event) => {
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -188,7 +249,7 @@ function JumpButton() {
     <button
       type="button"
       aria-label="Skok"
-      className={`pointer-events-auto absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.5rem,env(safe-area-inset-bottom))] flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-orange-500 text-xl font-black tracking-wide text-orange-950 select-none ${
+      className={`pointer-events-auto absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-10 flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-orange-500 text-xl font-black tracking-wide text-orange-950 select-none ${
         pressed
           ? 'translate-y-1 shadow-[0_4px_0_0_#c2410c]'
           : 'shadow-[0_8px_0_0_#c2410c]'

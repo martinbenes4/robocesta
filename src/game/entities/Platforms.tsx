@@ -5,7 +5,6 @@ import type { MovingPlatformData, PlatformData } from '../levels/types'
 import { ToonMesh } from './ToonMesh'
 
 const STEEL = '#2c343f'
-const RAIL = '#1b2129'
 const HAZARD = '#c9922e'
 
 function PlatformVisual({
@@ -19,8 +18,6 @@ function PlatformVisual({
   const top = h / 2
   const plate = 0.08
   const cap = 0.32
-  const posts = Math.max(2, Math.round(w / 2.8))
-  const span = w * 0.9
 
   return (
     <group>
@@ -39,21 +36,6 @@ function PlatformVisual({
         >
           <boxGeometry args={[cap, plate, d]} />
         </ToonMesh>
-      ))}
-      {([-1, 1] as const).map((side) => (
-        <group key={side} position={[0, top, side * (d / 2 + 0.04)]}>
-          {Array.from({ length: posts }, (_, index) => {
-            const x = posts === 1 ? 0 : -span / 2 + (span * index) / (posts - 1)
-            return (
-              <ToonMesh key={index} position={[x, 0.16, 0]} color={RAIL} outline={1.8}>
-                <boxGeometry args={[0.06, 0.32, 0.06]} />
-              </ToonMesh>
-            )
-          })}
-          <ToonMesh position={[0, 0.34, 0]} color={RAIL} outline={2}>
-            <boxGeometry args={[span, 0.05, 0.05]} />
-          </ToonMesh>
-        </group>
       ))}
       {([-1, 1] as const).map((side) => (
         <ToonMesh

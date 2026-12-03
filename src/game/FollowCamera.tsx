@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import { useGameStore } from '../store/useGameStore'
-import { cameraOffset } from './cameraRig'
+import { applyCameraOrbit, cameraOffset } from './cameraRig'
 import { levelAt } from './levels'
 import { robotBodyRef } from './robotBody'
 
@@ -15,6 +15,8 @@ export function FollowCamera() {
   const spawn = levelAt(level).spawn
 
   useLayoutEffect(() => {
+    const { cameraYaw, cameraPitch } = useGameStore.getState()
+    applyCameraOrbit(cameraYaw, cameraPitch)
     camera.position.set(spawn[0] + cameraOffset.x, spawn[1] + cameraOffset.y, spawn[2] + cameraOffset.z)
     camera.lookAt(spawn[0], spawn[1] + 0.7, spawn[2])
     camera.updateProjectionMatrix()
@@ -22,6 +24,8 @@ export function FollowCamera() {
 
   useFrame((_, dt) => {
     try {
+      const { cameraYaw, cameraPitch } = useGameStore.getState()
+      applyCameraOrbit(cameraYaw, cameraPitch)
       const rigidBody = robotBodyRef.current
       let x = spawn[0]
       let y = spawn[1]

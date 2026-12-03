@@ -1,14 +1,29 @@
 import { Vector3 } from 'three'
 
-/** Kamera je za robotem a mírně nad ním, pohled jde podél trati (+X). */
-export const cameraOffset = new Vector3(-8.6, 5.6, 0)
+const CAMERA_BACK = 8.6
+const CAMERA_UP = 5.6
 
-const forward = new Vector3(-cameraOffset.x, 0, -cameraOffset.z).normalize()
-const right = new Vector3().crossVectors(forward, new Vector3(0, 1, 0)).normalize()
+/** Vzdálenost kamery od robota a výchozí sklon pohledu. */
+export const CAMERA_RADIUS = Math.hypot(CAMERA_BACK, CAMERA_UP)
+export const CAMERA_PITCH = Math.atan2(CAMERA_UP, CAMERA_BACK)
+export const CAMERA_PITCH_MIN = 0.22
+export const CAMERA_PITCH_MAX = 1.2
+
+/** Kamera je za robotem. Tah prstem mění yaw a pitch. */
+export const cameraOffset = new Vector3(-CAMERA_BACK, CAMERA_UP, 0)
 
 export const moveBasis = {
-  forwardX: forward.x,
-  forwardZ: forward.z,
-  rightX: right.x,
-  rightZ: right.z,
+  forwardX: 1,
+  forwardZ: 0,
+  rightX: 0,
+  rightZ: 1,
+}
+
+export function applyCameraOrbit(yaw: number, pitch: number) {
+  const horizontal = Math.cos(pitch) * CAMERA_RADIUS
+  cameraOffset.set(-Math.cos(yaw) * horizontal, Math.sin(pitch) * CAMERA_RADIUS, -Math.sin(yaw) * horizontal)
+  moveBasis.forwardX = Math.cos(yaw)
+  moveBasis.forwardZ = Math.sin(yaw)
+  moveBasis.rightX = -moveBasis.forwardZ
+  moveBasis.rightZ = moveBasis.forwardX
 }

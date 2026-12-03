@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { CAMERA_PITCH, CAMERA_PITCH_MAX, CAMERA_PITCH_MIN } from '../game/cameraRig'
 import { levelAt, levels } from '../game/levels'
 
 export type LevelStatus = 'playing' | 'won'
@@ -16,14 +17,18 @@ type GameState = {
   keyboard: Axes
   jumpTouch: boolean
   jumpKey: boolean
+  cameraYaw: number
+  cameraPitch: number
   collectStar: (id: string) => void
   reachGoal: () => void
   nextLevel: () => void
+  selectLevel: (level: number) => void
   restart: () => void
   setJoystick: (x: number, y: number) => void
   setKeyboard: (x: number, y: number) => void
   setJumpTouch: (held: boolean) => void
   setJumpKey: (held: boolean) => void
+  orbitCamera: (yawDelta: number, pitchDelta: number) => void
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -37,6 +42,8 @@ export const useGameStore = create<GameState>((set) => ({
   keyboard: { x: 0, y: 0 },
   jumpTouch: false,
   jumpKey: false,
+  cameraYaw: 0,
+  cameraPitch: CAMERA_PITCH,
   collectStar: (id) =>
     set((state) => {
       if (state.status !== 'playing' || state.collected[id]) return state
@@ -58,6 +65,22 @@ export const useGameStore = create<GameState>((set) => ({
         status: 'playing',
         totalStars: levelAt(level).stars.length,
         restartToken: state.restartToken + 1,
+        cameraYaw: 0,
+        cameraPitch: CAMERA_PITCH,
+      }
+    }),
+  selectLevel: (level) =>
+    set((state) => {
+      if (level < 1 || level > levels.length) return state
+      return {
+        level,
+        stars: 0,
+        collected: {},
+        status: 'playing',
+        totalStars: levelAt(level).stars.length,
+        restartToken: state.restartToken + 1,
+        cameraYaw: 0,
+        cameraPitch: CAMERA_PITCH,
       }
     }),
   restart: () =>
@@ -67,11 +90,18 @@ export const useGameStore = create<GameState>((set) => ({
       status: 'playing',
       totalStars: levelAt(state.level).stars.length,
       restartToken: state.restartToken + 1,
+      cameraYaw: 0,
+      cameraPitch: CAMERA_PITCH,
     })),
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setKeyboard: (x, y) => set({ keyboard: { x, y } }),
   setJumpTouch: (held) => set({ jumpTouch: held }),
   setJumpKey: (held) => set({ jumpKey: held }),
+  orbitCamera: (yawDelta, pitchDelta) =>
+    set((state) => ({
+      cameraYaw: state.cameraYaw + yawDelta,
+      cameraPitch: Math.min(CAMERA_PITCH_MAX, Math.max(CAMERA_PITCH_MIN, state.cameraPitch + pitchDelta)),
+    })),
 }))
 
 export function readMoveAxes() {
