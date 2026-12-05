@@ -15,12 +15,13 @@ type GameState = {
   status: LevelStatus
   robot: RobotKind | null
   collected: Record<string, boolean>
+  rewarded: Record<string, boolean>
+  superLeft: number
   restartToken: number
   joystick: Axes
   keyboard: Axes
   jumpTouch: boolean
   jumpKey: boolean
-  superLeft: number
   superTouch: boolean
   superKey: boolean
   cameraYaw: number
@@ -49,12 +50,13 @@ export const useGameStore = create<GameState>((set) => ({
   status: 'playing',
   robot: null,
   collected: {},
+  rewarded: {},
+  superLeft: 0,
   restartToken: 0,
   joystick: { x: 0, y: 0 },
   keyboard: { x: 0, y: 0 },
   jumpTouch: false,
   jumpKey: false,
-  superLeft: 0,
   superTouch: false,
   superKey: false,
   cameraYaw: 0,
@@ -62,10 +64,13 @@ export const useGameStore = create<GameState>((set) => ({
   collectStar: (id) =>
     set((state) => {
       if (state.status !== 'playing' || state.collected[id]) return state
+      if (!levelAt(state.level).stars.some((star) => star.id === id)) return state
+      const rewarded = state.rewarded[id]
       return {
         collected: { ...state.collected, [id]: true },
+        rewarded: rewarded ? state.rewarded : { ...state.rewarded, [id]: true },
         stars: state.stars + 1,
-        superLeft: state.superLeft + 1,
+        superLeft: state.superLeft + (rewarded ? 0 : 1),
       }
     }),
   reachGoal: () =>
@@ -77,7 +82,6 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         level,
         stars: 0,
-        superLeft: 0,
         collected: {},
         status: 'playing',
         totalStars: levelAt(level).stars.length,
@@ -92,7 +96,6 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         level,
         stars: 0,
-        superLeft: 0,
         collected: {},
         status: 'playing',
         totalStars: levelAt(level).stars.length,
@@ -104,7 +107,6 @@ export const useGameStore = create<GameState>((set) => ({
   restart: () =>
     set((state) => ({
       stars: 0,
-      superLeft: 0,
       collected: {},
       status: 'playing',
       totalStars: levelAt(state.level).stars.length,
