@@ -15,7 +15,6 @@ type GameState = {
   status: LevelStatus
   robot: RobotKind | null
   collected: Record<string, boolean>
-  rewarded: Record<string, boolean>
   superLeft: number
   restartToken: number
   joystick: Axes
@@ -50,7 +49,6 @@ export const useGameStore = create<GameState>((set) => ({
   status: 'playing',
   robot: null,
   collected: {},
-  rewarded: {},
   superLeft: 0,
   restartToken: 0,
   joystick: { x: 0, y: 0 },
@@ -65,12 +63,10 @@ export const useGameStore = create<GameState>((set) => ({
     set((state) => {
       if (state.status !== 'playing' || state.collected[id]) return state
       if (!levelAt(state.level).stars.some((star) => star.id === id)) return state
-      const rewarded = state.rewarded[id]
       return {
         collected: { ...state.collected, [id]: true },
-        rewarded: rewarded ? state.rewarded : { ...state.rewarded, [id]: true },
         stars: state.stars + 1,
-        superLeft: state.superLeft + (rewarded ? 0 : 1),
+        superLeft: state.superLeft + 1,
       }
     }),
   reachGoal: () =>
