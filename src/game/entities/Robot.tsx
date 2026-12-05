@@ -77,8 +77,12 @@ export function Robot() {
   const wasSuperHeld = useRef<boolean | null>(null)
   const fell = useRef(false)
   const rescueUntil = useRef(0)
+  const carry = useRef(0)
+  const coyote = useRef(0)
+  const mantleUntil = useRef(0)
   const { world, rapier } = useRapier()
   const ray = useRef(new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }))
+  const wallRay = useRef(new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }))
 
   useFrame(({ clock }, dt) => {
     try {
@@ -183,7 +187,9 @@ export function Robot() {
     const playing = state.status === 'playing' && state.robot !== null
     const tune = motionFor(state.robot)
     rigidBody.setGravityScale(tune.gravity, true)
-    rigidBody.setLinearDamping(tune.damping)
+    rigidBody.setLinearDamping(grounded ? tune.damping : 0)
+    if (grounded) coyote.current = 0.14
+    else coyote.current = Math.max(0, coyote.current - frame)
     const axes = playing ? readMoveAxes() : { x: 0, y: 0 }
     const wishX =
       (axes.y * moveBasis.forwardX + axes.x * moveBasis.rightX) * tune.speed
@@ -196,6 +202,56 @@ export function Robot() {
     wasJumpHeld.current = jumpHeld
 
     const velocity = rigidBody.linvel()
+    const horizontal = Math.hypot(velocity.x, velocity.z)
+    if (grounded) carry.current = horizontal
+    let wallNormal: { x: number; z: number } | null = null
+    if (playing && jumpPressed && horizontal < 1.4) {
+      const fx = Math.cos(facing.current)
+      const fz = -Math.sin(facing.current)
+      const ahead = wallRay.current
+      ahead.origin.x = translation.x
+      ahead.origin.y = translation.y
+      ahead.origin.z = translation.z
+      ahead.dir.x = fx
+      ahead.dir.y = 0
+      ahead.dir.z = fz
+      const hit = world.castRayAndGetNormal(ahead, 0.62, true, undefined, undefined, undefined, rigidBody)
+      if (hit && Math.abs(hit.normal.y) < 0.45 && hit.timeOfImpact < 0.58) {
+        wallNormal = { x: hit.normal.x, z: hit.normal.z }
+      }
+    }
+    let edgeStuck = false
+    let lipOffset: { x: number; z: number } | null = null
+    if (playing && jumpPressed && !grounded && coyote.current <= 0 && horizontal < 0.7 && Math.abs(velocity.y) < 1.8) {
+      const fx = Math.cos(facing.current)
+      const fz = -Math.sin(facing.current)
+      const rx = Math.sin(facing.current)
+      const rz = Math.cos(facing.current)
+      const nearLip = (ox: number, oz: number) => {
+        groundRay.origin.x = translation.x + ox
+        groundRay.origin.y = translation.y + 0.05
+        groundRay.origin.z = translation.z + oz
+        const found = world.castRayAndGetNormal(
+          groundRay,
+          FEET + 0.5,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          rigidBody,
+        )
+        return !!found && found.normal.y > 0.3 && found.timeOfImpact <= FEET + 0.42
+      }
+      const offsets = [
+        { x: -fx * 0.42, z: -fz * 0.42 },
+        { x: fx * 0.42, z: fz * 0.42 },
+        { x: rx * 0.42, z: rz * 0.42 },
+        { x: -rx * 0.42, z: -rz * 0.42 },
+      ]
+      lipOffset = offsets.find((offset) => nearLip(offset.x, offset.z)) ?? null
+      edgeStuck = lipOffset !== null
+    }
+    const canJump = grounded || coyote.current > 0 || edgeStuck
     const superHop = superPressed && grounded && translation.y > levelAt(state.level).fallY
     if (superHop) {
       state.spendSuper()
@@ -203,13 +259,62 @@ export function Robot() {
       smokeUntil.current = clock.elapsedTime + 0.85 + 2.6
       exhaust.boost = 1
     }
-    const nextY = superHop || burstOut ? 18 : jumpPressed && grounded ? tune.jump : velocity.y
+    const hop = jumpPressed && canJump
+    if (hop) coyote.current = 0
+    if (hop && wallNormal) {
+      rigidBody.setTranslation(
+        {
+          x: translation.x + wallNormal.x * 0.16,
+          y: translation.y + 0.06,
+          z: translation.z + wallNormal.z * 0.16,
+        },
+        true,
+      )
+      mantleUntil.current = clock.elapsedTime + 0.2
+    } else if (hop && lipOffset) {
+      rigidBody.setTranslation(
+        {
+          x: translation.x + lipOffset.x * 0.55,
+          y: translation.y + 0.22,
+          z: translation.z + lipOffset.z * 0.55,
+        },
+        true,
+      )
+      mantleUntil.current = clock.elapsedTime + 0.12
+    }
+    const mantling = clock.elapsedTime < mantleUntil.current
+    const nextY = superHop || burstOut ? 18 : hop ? tune.jump : velocity.y
     const pushing = wishX !== 0 || wishZ !== 0
-    if (!burstOut && (grounded || pushing || !playing)) {
-      const rate = !playing ? 24 : grounded ? (pushing ? tune.accel : tune.brake) : tune.air
+    if (hop && pushing) carry.current = Math.max(carry.current, tune.speed)
+    if (!burstOut) {
+      let targetX = wishX + (grounded ? platformVelocity.x : 0)
+      let targetZ = wishZ + (grounded ? platformVelocity.z : 0)
+      let rate = !playing ? 24 : grounded ? (pushing ? tune.accel : tune.brake) : tune.air
+      if (playing && !grounded) {
+        const wishMag = Math.hypot(wishX, wishZ)
+        let dirX = velocity.x
+        let dirZ = velocity.z
+        if (wishMag > 0.05) {
+          const steer = 1 - Math.exp(-tune.air * frame)
+          const tx = wishX / wishMag
+          const tz = wishZ / wishMag
+          const cx = horizontal > 0.15 ? velocity.x / horizontal : tx
+          const cz = horizontal > 0.15 ? velocity.z / horizontal : tz
+          dirX = cx + (tx - cx) * steer
+          dirZ = cz + (tz - cz) * steer
+        }
+        const length = Math.hypot(dirX, dirZ) || 1
+        const kept = Math.max(carry.current, pushing ? tune.speed : horizontal)
+        targetX = (dirX / length) * kept
+        targetZ = (dirZ / length) * kept
+        rate = 24
+      }
+      if (mantling) {
+        targetX = 0
+        targetZ = 0
+        rate = 24
+      }
       const blend = 1 - Math.exp(-rate * frame)
-      const targetX = wishX + (grounded ? platformVelocity.x : 0)
-      const targetZ = wishZ + (grounded ? platformVelocity.z : 0)
       rigidBody.setLinvel(
         {
           x: velocity.x + (targetX - velocity.x) * blend,
