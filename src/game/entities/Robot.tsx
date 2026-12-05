@@ -18,6 +18,7 @@ import {
   Vector3,
   type Group,
   type Mesh,
+  type MeshToonMaterial,
 } from 'three'
 import { toonGradient } from '../toon'
 import { readMoveAxes, useGameStore } from '../../store/useGameStore'
@@ -262,8 +263,10 @@ export function Robot() {
               patch.userData.ownMaterial = true
             }
             const material = patch.material
-            if (!Array.isArray(material) && 'color' in material) {
-              material.color.set(markAt.kind === 'pad' ? '#241c16' : markAt.kind === 'boot' ? '#5a4632' : '#3a3228')
+            if (!Array.isArray(material)) {
+              ;(material as MeshToonMaterial).color.set(
+                markAt.kind === 'pad' ? '#241c16' : markAt.kind === 'boot' ? '#5a4632' : '#3a3228',
+              )
             }
           }
           stampQuat.set(spin.x, spin.y, spin.z, spin.w).invert()
