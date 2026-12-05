@@ -46,6 +46,7 @@ export function TouchControls() {
 
       <LevelSelect />
       <Joystick />
+      <SuperJumpButton />
       <JumpButton />
 
       {status === 'won' && (
@@ -106,7 +107,7 @@ function RobotPicker() {
   const choices: Array<{ id: RobotKind; title: string; text: string }> = [
     { id: 'tank', title: 'Pásový', text: 'Těžký, drží stopu a pomalu se otáčí.' },
     { id: 'human', title: 'Humanoid', text: 'Rychlejší běh a vyšší skok.' },
-    { id: 'spider', title: 'Pavouk', text: 'Hbitý, hned mění směr, skok je nižší.' },
+    { id: 'spider', title: 'Pavouk', text: 'Hbitý, hned mění směr a skočí dál.' },
   ]
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-6">
@@ -235,6 +236,11 @@ function useKeyboard() {
         if (!event.repeat) setJumpKey(true)
         return
       }
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+        event.preventDefault()
+        if (!event.repeat) useGameStore.getState().setSuperKey(true)
+        return
+      }
       if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)) return
       event.preventDefault()
       down.add(event.code)
@@ -246,6 +252,10 @@ function useKeyboard() {
         setJumpKey(false)
         return
       }
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+        useGameStore.getState().setSuperKey(false)
+        return
+      }
       if (!down.has(event.code)) return
       down.delete(event.code)
       publish()
@@ -255,6 +265,7 @@ function useKeyboard() {
       down.clear()
       setKeyboard(0, 0)
       setJumpKey(false)
+      useGameStore.getState().setSuperKey(false)
     }
 
     window.addEventListener('keydown', onKeyDown)
@@ -266,6 +277,7 @@ function useKeyboard() {
       window.removeEventListener('blur', onBlur)
       setKeyboard(0, 0)
       setJumpKey(false)
+      useGameStore.getState().setSuperKey(false)
     }
   }, [setJumpKey, setKeyboard])
 }
@@ -331,6 +343,45 @@ function Joystick() {
         }}
       />
     </div>
+  )
+}
+
+function SuperJumpButton() {
+  const superLeft = useGameStore((state) => state.superLeft)
+  const setSuperTouch = useGameStore((state) => state.setSuperTouch)
+  const [pressed, setPressed] = useState(false)
+  const ready = superLeft > 0
+
+  const release = () => {
+    setPressed(false)
+    setSuperTouch(false)
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={`Super skok, zbývá ${superLeft}`}
+      className={`pointer-events-auto absolute right-[max(4.6rem,calc(env(safe-area-inset-right)+3.6rem))] bottom-[max(9.6rem,calc(env(safe-area-inset-bottom)+8.1rem))] z-10 flex h-16 w-24 flex-col items-center justify-center rounded-full bg-gradient-to-b from-sky-200 to-blue-500 text-sky-950 select-none ${
+        ready ? '' : 'opacity-40'
+      } ${
+        pressed && ready
+          ? 'translate-y-1 shadow-[0_3px_0_0_#1d4ed8]'
+          : 'shadow-[0_6px_0_0_#1d4ed8]'
+      }`}
+      onPointerDown={(event) => {
+        if (!ready) return
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setPressed(true)
+        setSuperTouch(true)
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span className="text-[11px] font-black leading-none tracking-wide">SUPER</span>
+      <span className="text-sm font-black leading-tight">SKOK {superLeft}</span>
+    </button>
   )
 }
 

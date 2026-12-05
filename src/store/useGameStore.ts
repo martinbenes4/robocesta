@@ -20,6 +20,9 @@ type GameState = {
   keyboard: Axes
   jumpTouch: boolean
   jumpKey: boolean
+  superLeft: number
+  superTouch: boolean
+  superKey: boolean
   cameraYaw: number
   cameraPitch: number
   collectStar: (id: string) => void
@@ -33,6 +36,9 @@ type GameState = {
   setKeyboard: (x: number, y: number) => void
   setJumpTouch: (held: boolean) => void
   setJumpKey: (held: boolean) => void
+  setSuperTouch: (held: boolean) => void
+  setSuperKey: (held: boolean) => void
+  spendSuper: () => void
   orbitCamera: (yawDelta: number, pitchDelta: number) => void
 }
 
@@ -48,6 +54,9 @@ export const useGameStore = create<GameState>((set) => ({
   keyboard: { x: 0, y: 0 },
   jumpTouch: false,
   jumpKey: false,
+  superLeft: 0,
+  superTouch: false,
+  superKey: false,
   cameraYaw: 0,
   cameraPitch: CAMERA_PITCH,
   collectStar: (id) =>
@@ -56,6 +65,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         collected: { ...state.collected, [id]: true },
         stars: state.stars + 1,
+        superLeft: state.superLeft + 1,
       }
     }),
   reachGoal: () =>
@@ -67,6 +77,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         level,
         stars: 0,
+        superLeft: 0,
         collected: {},
         status: 'playing',
         totalStars: levelAt(level).stars.length,
@@ -81,6 +92,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         level,
         stars: 0,
+        superLeft: 0,
         collected: {},
         status: 'playing',
         totalStars: levelAt(level).stars.length,
@@ -92,6 +104,7 @@ export const useGameStore = create<GameState>((set) => ({
   restart: () =>
     set((state) => ({
       stars: 0,
+      superLeft: 0,
       collected: {},
       status: 'playing',
       totalStars: levelAt(state.level).stars.length,
@@ -105,6 +118,9 @@ export const useGameStore = create<GameState>((set) => ({
   setKeyboard: (x, y) => set({ keyboard: { x, y } }),
   setJumpTouch: (held) => set({ jumpTouch: held }),
   setJumpKey: (held) => set({ jumpKey: held }),
+  setSuperTouch: (held) => set({ superTouch: held }),
+  setSuperKey: (held) => set({ superKey: held }),
+  spendSuper: () => set((state) => (state.superLeft > 0 ? { superLeft: state.superLeft - 1 } : state)),
   orbitCamera: (yawDelta, pitchDelta) =>
     set((state) => ({
       cameraYaw: state.cameraYaw + yawDelta,

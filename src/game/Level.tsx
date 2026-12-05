@@ -49,6 +49,7 @@ function Yard({ water, bend }: { water: { center: [number, number]; size: [numbe
     <group>
       <RiverBed water={water} bend={bend} />
       <Current water={water} />
+      <WaterBurst />
       <FishSchool />
       <Passers />
       <Predators />
@@ -62,6 +63,7 @@ const riverVertex = /* glsl */ `
   uniform float uWakeOn[5];
   uniform vec2 uSplashPos;
   uniform float uSplashTime;
+  uniform float uSplashPower;
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vHeight;
@@ -105,7 +107,8 @@ const riverVertex = /* glsl */ `
       h += b2;
       slope += b2 * sign(dist - r2) * -6.2;
     }
-    return vec3(h * 0.055, dir.x * slope * 0.055, dir.y * slope * 0.055);
+    float kick = max(uSplashPower, 1.0);
+    return vec3(h * 0.055 * kick, dir.x * slope * 0.055 * kick, dir.y * slope * 0.055 * kick);
   }
 
   void main() {
@@ -408,6 +411,51 @@ function Coral({ x, z, color, tip, fan }: { x: number; z: number; color: string;
   )
 }
 
+const SPRAY = Array.from({ length: 14 }, (_, index) => {
+  const angle = (index / 14) * Math.PI * 2
+  return {
+    x: Math.cos(angle),
+    z: Math.sin(angle),
+    lift: 0.82 + (index % 4) * 0.16,
+  }
+})
+
+function WaterBurst() {
+  const drops = useRef<Array<Group | null>>([])
+  useFrame(({ clock }) => {
+    const age = clock.elapsedTime - splash.time
+    const show = splash.power > 1.5 && age >= 0 && age < 0.95
+    for (let index = 0; index < SPRAY.length; index += 1) {
+      const drop = drops.current[index]
+      if (!drop) continue
+      drop.visible = show
+      if (!show) continue
+      const dir = SPRAY[index]
+      const rise = dir.lift * 7.4 * age - 16 * age * age
+      const spread = 0.4 + age * 4.4
+      drop.position.set(splash.x + dir.x * spread, -1.32 + Math.max(0, rise), splash.z + dir.z * spread)
+      drop.scale.setScalar(Math.max(0.35, 1.15 * (1 - age)))
+    }
+  })
+  return (
+    <group>
+      {SPRAY.map((_, index) => (
+        <group
+          key={index}
+          ref={(node) => {
+            drops.current[index] = node
+          }}
+          visible={false}
+        >
+          <ToonMesh color={index % 2 === 0 ? '#e7fffb' : '#8fd8e8'} outline={0.8}>
+            <sphereGeometry args={[0.12, 7, 7]} />
+          </ToonMesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
 function Current({ water }: { water: { center: [number, number]; size: [number, number] } }) {
   const geometry = useMemo(() => {
     const geo = new PlaneGeometry(water.size[0], water.size[1], 64, 36)
@@ -431,6 +479,7 @@ function Current({ water }: { water: { center: [number, number]; size: [number, 
           uWakeOn: { value: [0, 0, 0, 0, 0] },
           uSplashPos: { value: new Vector2() },
           uSplashTime: { value: -100 },
+          uSplashPower: { value: 1 },
         },
         vertexShader: riverVertex,
         fragmentShader: riverFragment,
@@ -462,6 +511,7 @@ function Current({ water }: { water: { center: [number, number]; size: [number, 
     const splashPos = mat.uniforms.uSplashPos.value as Vector2
     splashPos.set(splash.x, splash.z)
     mat.uniforms.uSplashTime.value = splash.time
+    mat.uniforms.uSplashPower.value = splash.power
   })
 
   return (

@@ -38,7 +38,7 @@ const GROUND_REACH = FEET + 0.16
 const MOTION = {
   tank: { speed: 7.2, jump: 11, turn: 5.5, accel: 8, brake: 18, air: 1.5, gravity: 1, damping: 0.45 },
   human: { speed: 8.2, jump: 12.2, turn: 12, accel: 16, brake: 8, air: 7, gravity: 1, damping: 0.05 },
-  spider: { speed: 9.2, jump: 9.4, turn: 18, accel: 32, brake: 26, air: 14, gravity: 1.12, damping: 0.02 },
+  spider: { speed: 9.2, jump: 12, turn: 18, accel: 32, brake: 26, air: 14, gravity: 1.12, damping: 0.02 },
 } as const
 
 function motionFor(kind: 'tank' | 'human' | 'spider' | null) {
@@ -74,7 +74,9 @@ export function Robot() {
   const bootSide = useRef<1 | -1>(1)
   const facing = useRef(0)
   const wasJumpHeld = useRef<boolean | null>(null)
+  const wasSuperHeld = useRef<boolean | null>(null)
   const fell = useRef(false)
+  const rescueUntil = useRef(0)
   const { world, rapier } = useRapier()
   const ray = useRef(new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }))
 
@@ -86,8 +88,18 @@ export function Robot() {
     const frame = Math.min(dt, 0.05)
     const state = useGameStore.getState()
     const translation = rigidBody.translation()
+    const playingEarly = state.status === 'playing' && state.robot !== null
+    const superHeld = state.superTouch || state.superKey
+    if (wasSuperHeld.current === null) wasSuperHeld.current = superHeld
+    const superPressed = playingEarly && superHeld && !wasSuperHeld.current && state.superLeft > 0
+    wasSuperHeld.current = superHeld
+    const tuneEarly = motionFor(state.robot)
 
-    if (translation.y < levelAt(state.level).fallY && !fell.current) {
+    if (
+      translation.y < levelAt(state.level).fallY &&
+      !fell.current &&
+      clock.elapsedTime > rescueUntil.current
+    ) {
       fell.current = true
       drown.active = true
       drown.age = 0
@@ -97,9 +109,32 @@ export function Robot() {
       splash.x = translation.x
       splash.z = translation.z
       splash.time = clock.elapsedTime
+      splash.power = 1
       rigidBody.setGravityScale(0, true)
       rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
       rigidBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    }
+    let burstOut = false
+    if (fell.current && superPressed && drown.age < DROWN_FLOAT + DROWN_SINK) {
+      state.spendSuper()
+      fell.current = false
+      burstOut = true
+      resetDrown()
+      rescueUntil.current = clock.elapsedTime + 0.85
+      rigidBody.setGravityScale(tuneEarly.gravity, true)
+      rigidBody.setLinearDamping(tuneEarly.damping)
+      const leap = Math.cos(facing.current)
+      const side = Math.sin(facing.current)
+      rigidBody.setLinvel({ x: leap * 8, y: 18, z: -side * 8 }, true)
+      rigidBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      splash.x = translation.x
+      splash.z = translation.z
+      splash.time = clock.elapsedTime
+      splash.power = 2.8
+      if (visual.current) visual.current.rotation.z = 0
+      thrustUntil.current = clock.elapsedTime + 0.95
+      smokeUntil.current = clock.elapsedTime + 0.95 + 2.6
+      exhaust.boost = 1
     }
     if (fell.current) {
       drown.age += frame
@@ -161,9 +196,16 @@ export function Robot() {
     wasJumpHeld.current = jumpHeld
 
     const velocity = rigidBody.linvel()
-    const nextY = jumpPressed && grounded ? tune.jump : velocity.y
+    const superHop = superPressed && grounded && translation.y > levelAt(state.level).fallY
+    if (superHop) {
+      state.spendSuper()
+      thrustUntil.current = clock.elapsedTime + 0.85
+      smokeUntil.current = clock.elapsedTime + 0.85 + 2.6
+      exhaust.boost = 1
+    }
+    const nextY = superHop || burstOut ? 18 : jumpPressed && grounded ? tune.jump : velocity.y
     const pushing = wishX !== 0 || wishZ !== 0
-    if (grounded || pushing || !playing) {
+    if (!burstOut && (grounded || pushing || !playing)) {
       const rate = !playing ? 24 : grounded ? (pushing ? tune.accel : tune.brake) : tune.air
       const blend = 1 - Math.exp(-rate * frame)
       const targetX = wishX + (grounded ? platformVelocity.x : 0)
@@ -377,8 +419,9 @@ export function Robot() {
         const flick =
           0.86 + Math.sin(clock.elapsedTime * 47) * 0.1 + Math.sin(clock.elapsedTime * 29) * 0.07
         const power = Math.min(1, burn / 0.62)
-        const wide = 0.78 + flick * 0.28
-        const long = power * (0.72 + flick * 0.62)
+        const boost = exhaust.boost
+        const wide = (0.78 + flick * 0.28) * (1 + boost * 0.9)
+        const long = power * (0.72 + flick * 0.62) * (1 + boost * 1.15)
         for (const flame of plumes.children) flame.scale.set(wide, long, wide)
       }
     }
@@ -390,6 +433,7 @@ export function Robot() {
       smokeAge > 0 && smokeLeft > 0
         ? Math.min(1, smokeAge / 0.28) * (1 - smokeT) ** 0.8
         : 0
+    exhaust.boost = Math.max(0, exhaust.boost - frame * 1.05)
     const wisps = smoke.current
     if (wisps) {
       wisps.visible = exhaust.fade > 0
@@ -723,6 +767,7 @@ const plumeFragment = /* glsl */ `
   uniform float uTime;
   uniform float uSeed;
   uniform float uHaze;
+  uniform float uBlue;
   varying float vAlong;
   varying vec2 vUv;
   varying vec3 vNormal;
@@ -764,6 +809,7 @@ const plumeFragment = /* glsl */ `
     alpha *= smoothstep(0.0, 0.04, along);
     alpha *= mix(0.82, 0.28, uHaze);
     if (uHaze > 0.5) col = mix(red, orange, smoothstep(0.1, 0.6, body));
+    col = mix(col, vec3(0.55, 0.78, 1.0), uBlue * (0.28 + (1.0 - along) * 0.2));
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -781,6 +827,7 @@ function usePlumeMaterial(seed: number, haze: number) {
           uTime: { value: 0 },
           uSeed: { value: seed },
           uHaze: { value: haze },
+          uBlue: { value: 0 },
           uHeight: { value: PLUME_HEIGHT },
         },
         vertexShader: plumeVertex,
@@ -792,6 +839,7 @@ function usePlumeMaterial(seed: number, haze: number) {
   useEffect(() => () => material.dispose(), [material])
   useFrame(({ clock }) => {
     shader.current.uniforms.uTime.value = clock.elapsedTime
+    shader.current.uniforms.uBlue.value = exhaust.boost
   })
   return material
 }
@@ -806,7 +854,7 @@ const SMOKE_PUFFS: Array<[number, number, number, number]> = [
   [-0.14, 0.08, 0.26, 0.28],
 ]
 
-const exhaust = { fade: 0, swirl: 0 }
+const exhaust = { fade: 0, swirl: 0, boost: 0 }
 
 const smokeVertex = /* glsl */ `
   uniform float uTime;
