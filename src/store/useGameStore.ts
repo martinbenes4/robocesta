@@ -6,11 +6,14 @@ export type LevelStatus = 'playing' | 'won'
 
 type Axes = { x: number; y: number }
 
+export type RobotKind = 'tank' | 'human' | 'spider'
+
 type GameState = {
   stars: number
   totalStars: number
   level: number
   status: LevelStatus
+  robot: RobotKind | null
   collected: Record<string, boolean>
   restartToken: number
   joystick: Axes
@@ -24,6 +27,7 @@ type GameState = {
   nextLevel: () => void
   selectLevel: (level: number) => void
   restart: () => void
+  chooseRobot: (robot: RobotKind) => void
   setJoystick: (x: number, y: number) => void
   setKeyboard: (x: number, y: number) => void
   setJumpTouch: (held: boolean) => void
@@ -36,6 +40,7 @@ export const useGameStore = create<GameState>((set) => ({
   totalStars: levels[0].stars.length,
   level: 1,
   status: 'playing',
+  robot: null,
   collected: {},
   restartToken: 0,
   joystick: { x: 0, y: 0 },
@@ -93,6 +98,7 @@ export const useGameStore = create<GameState>((set) => ({
       cameraYaw: 0,
       cameraPitch: CAMERA_PITCH,
     })),
+  chooseRobot: (robot) => set({ robot }),
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setKeyboard: (x, y) => set({ keyboard: { x, y } }),
   setJumpTouch: (held) => set({ jumpTouch: held }),

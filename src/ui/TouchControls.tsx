@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { levels } from '../game/levels'
-import { useGameStore } from '../store/useGameStore'
+import { useGameStore, type RobotKind } from '../store/useGameStore'
 
 export function TouchControls() {
   const stars = useGameStore((state) => state.stars)
@@ -15,6 +15,7 @@ export function TouchControls() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 touch-none select-none">
+      <RobotPicker />
       <LookPad />
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
@@ -84,6 +85,37 @@ function LevelSelect() {
           </button>
         )
       })}
+    </div>
+  )
+}
+
+function RobotPicker() {
+  const robot = useGameStore((state) => state.robot)
+  const chooseRobot = useGameStore((state) => state.chooseRobot)
+  if (robot) return null
+  const choices: Array<{ id: RobotKind; title: string; text: string }> = [
+    { id: 'tank', title: 'Pásový', text: 'Těžký, drží stopu a pomalu se otáčí.' },
+    { id: 'human', title: 'Humanoid', text: 'Rychlejší běh a vyšší skok.' },
+    { id: 'spider', title: 'Pavouk', text: 'Hbitý, hned mění směr, skok je nižší.' },
+  ]
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6">
+      <div className="w-full max-w-3xl">
+        <h1 className="text-center text-3xl font-black text-white">Vyber robota</h1>
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {choices.map((choice) => (
+            <button
+              key={choice.id}
+              type="button"
+              className="rounded-3xl bg-white px-5 py-6 text-left shadow-2xl active:scale-[0.98]"
+              onClick={() => chooseRobot(choice.id)}
+            >
+              <span className="block text-xl font-black text-slate-900">{choice.title}</span>
+              <span className="mt-2 block text-sm font-semibold text-slate-600">{choice.text}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

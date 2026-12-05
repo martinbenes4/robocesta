@@ -27,15 +27,25 @@ import { splash } from '../waterWakes'
 import { levelAt } from '../levels'
 import { robotBodyRef } from '../robotBody'
 import { ToonMesh } from './ToonMesh'
+import { HumanChest, HumanLegs, SpiderBody, SpiderLegs } from './RobotBodies'
 
-const SPEED = 7.2
-const JUMP_VELOCITY = 11
 const CAPSULE_HALF = 0.32
 const CAPSULE_RADIUS = 0.4
 const FEET = CAPSULE_HALF + CAPSULE_RADIUS
 const GROUND_REACH = FEET + 0.16
 
+const MOTION = {
+  tank: { speed: 7.2, jump: 11, turn: 5.5, accel: 8, brake: 18, air: 1.5, gravity: 1, damping: 0.45 },
+  human: { speed: 8.2, jump: 12.2, turn: 12, accel: 16, brake: 8, air: 7, gravity: 1, damping: 0.05 },
+  spider: { speed: 9.2, jump: 9.4, turn: 18, accel: 32, brake: 26, air: 14, gravity: 1.12, damping: 0.02 },
+} as const
+
+function motionFor(kind: 'tank' | 'human' | 'spider' | null) {
+  return MOTION[kind ?? 'tank']
+}
+
 export function Robot() {
+  const kind = useGameStore((state) => state.robot)
   const body = useRef<RapierRigidBody>(null)
   const visual = useRef<Group>(null)
   const torso = useRef<Group>(null)
@@ -133,12 +143,15 @@ export function Robot() {
         ? groundBody.linvel()
         : { x: 0, y: 0, z: 0 }
 
-    const playing = state.status === 'playing'
+    const playing = state.status === 'playing' && state.robot !== null
+    const tune = motionFor(state.robot)
+    rigidBody.setGravityScale(tune.gravity, true)
+    rigidBody.setLinearDamping(tune.damping)
     const axes = playing ? readMoveAxes() : { x: 0, y: 0 }
     const wishX =
-      (axes.y * moveBasis.forwardX + axes.x * moveBasis.rightX) * SPEED
+      (axes.y * moveBasis.forwardX + axes.x * moveBasis.rightX) * tune.speed
     const wishZ =
-      (axes.y * moveBasis.forwardZ + axes.x * moveBasis.rightZ) * SPEED
+      (axes.y * moveBasis.forwardZ + axes.x * moveBasis.rightZ) * tune.speed
 
     const jumpHeld = state.jumpTouch || state.jumpKey
     if (wasJumpHeld.current === null) wasJumpHeld.current = jumpHeld
@@ -146,13 +159,18 @@ export function Robot() {
     wasJumpHeld.current = jumpHeld
 
     const velocity = rigidBody.linvel()
-    const nextY = jumpPressed && grounded ? JUMP_VELOCITY : velocity.y
-    if (grounded || wishX !== 0 || wishZ !== 0 || !playing) {
+    const nextY = jumpPressed && grounded ? tune.jump : velocity.y
+    const pushing = wishX !== 0 || wishZ !== 0
+    if (grounded || pushing || !playing) {
+      const rate = !playing ? 24 : grounded ? (pushing ? tune.accel : tune.brake) : tune.air
+      const blend = 1 - Math.exp(-rate * frame)
+      const targetX = wishX + (grounded ? platformVelocity.x : 0)
+      const targetZ = wishZ + (grounded ? platformVelocity.z : 0)
       rigidBody.setLinvel(
         {
-          x: wishX + (grounded ? platformVelocity.x : 0),
+          x: velocity.x + (targetX - velocity.x) * blend,
           y: nextY,
-          z: wishZ + (grounded ? platformVelocity.z : 0),
+          z: velocity.z + (targetZ - velocity.z) * blend,
         },
         true,
       )
@@ -166,7 +184,7 @@ export function Robot() {
         Math.sin(target - facing.current),
         Math.cos(target - facing.current),
       )
-      facing.current += delta * (1 - Math.exp(-10 * frame))
+      facing.current += delta * (1 - Math.exp(-tune.turn * frame))
     }
     if (visual.current) visual.current.rotation.y = facing.current
 
@@ -349,7 +367,7 @@ export function Robot() {
           translation.z - shift * 0.28,
         )
         blob.rotation.y = facing.current
-        const spread = 1 + height * 0.14
+        const spread = (1 + height * 0.14) * (state.robot === 'spider' ? 1.5 : 1)
         blob.scale.setScalar(spread)
         blob.traverse((node) => {
           const mesh = node as Mesh
@@ -386,13 +404,25 @@ export function Robot() {
         <CapsuleCollider args={[CAPSULE_HALF, CAPSULE_RADIUS]} />
         <group ref={visual}>
           <group ref={torso} name="torso">
-            <Chassis />
-            <Head />
-            <Arm side={1} arm={armL} />
-            <Arm side={-1} arm={armR} />
+            {kind === 'spider' ? (
+              <SpiderBody />
+            ) : (
+              <>
+                {kind === 'human' ? <HumanChest /> : <Chassis />}
+                <Head />
+                <Arm side={1} arm={armL} />
+                <Arm side={-1} arm={armR} />
+              </>
+            )}
           </group>
-          <Track side={1} />
-          <Track side={-1} />
+          {kind === 'human' ? <HumanLegs /> : null}
+          {kind === 'spider' ? <SpiderLegs /> : null}
+          {kind === 'tank' || kind === null ? (
+            <>
+              <Track side={1} />
+              <Track side={-1} />
+            </>
+          ) : null}
           <Thrusters />
           <group ref={thrust} visible={false}>
             {ENGINES.map((position, index) => (
