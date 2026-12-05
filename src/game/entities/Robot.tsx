@@ -70,6 +70,7 @@ export function Robot() {
     })),
   )
   const lastStamp = useRef<{ x: number; z: number } | null>(null)
+  const bootSide = useRef<1 | -1>(1)
   const facing = useRef(0)
   const wasJumpHeld = useRef<boolean | null>(null)
   const fell = useRef(false)
@@ -199,7 +200,8 @@ export function Robot() {
       const traveled = prev
         ? Math.hypot(translation.x - prev.x, translation.z - prev.z)
         : Infinity
-      if (traveled >= 0.12) {
+      const stride = state.robot === 'human' ? 0.42 : state.robot === 'spider' ? 0.5 : 0.12
+      if (traveled >= stride) {
         lastStamp.current = { x: translation.x, z: translation.z }
         const yaw = facing.current
         const cos = Math.cos(yaw)
@@ -207,32 +209,73 @@ export function Robot() {
         const groundY = translation.y - hit.timeOfImpact + 0.03
         const origin = surface.translation()
         const spin = surface.rotation()
-        stampQuat.set(spin.x, spin.y, spin.z, spin.w)
         const bodyYaw = Math.atan2(
           2 * (spin.w * spin.y + spin.z * spin.x),
           1 - 2 * (spin.y * spin.y + spin.z * spin.z),
         )
-        for (const side of [1, -1] as const) {
+        const marks: Array<{ x: number; z: number; yaw: number; kind: StampKind }> = []
+        if (state.robot === 'human' || state.robot === 'spider') {
+          const soles: Array<{ x: number; y: number; z: number }> = []
+          visual.current?.traverse((node) => {
+            if (node.name !== 'sole') return
+            node.getWorldPosition(footPoint)
+            soles.push({ x: footPoint.x, y: footPoint.y, z: footPoint.z })
+          })
+          const lowest = soles.reduce((min, sole) => Math.min(min, sole.y), Infinity)
+          let used = soles.filter((sole) => sole.y <= lowest + 0.12)
+          if (state.robot === 'human') {
+            const want = bootSide.current
+            bootSide.current = want === 1 ? -1 : 1
+            const onSide = soles.filter((sole) => Math.sign(sole.z - translation.z) === want)
+            used = (onSide.length > 0 ? onSide : soles).slice(0, 1)
+          }
+          for (const sole of used) {
+            const dx = sole.x - translation.x
+            const dz = sole.z - translation.z
+            marks.push({
+              x: sole.x,
+              z: sole.z,
+              yaw: state.robot === 'spider' ? Math.atan2(-dz, dx) : yaw,
+              kind: state.robot === 'spider' ? 'pad' : 'boot',
+            })
+          }
+        } else {
+          for (const side of [1, -1] as const) {
+            marks.push({
+              x: translation.x + cos * -0.04 + sin * side * 0.5,
+              z: translation.z - sin * -0.04 + cos * side * 0.5,
+              yaw,
+              kind: 'tread',
+            })
+          }
+        }
+        for (const markAt of marks) {
           const index = stampCursor.current % STAMP_COUNT
           stampCursor.current += 1
           const mark = stamps.current[index]
           if (!mark) continue
-          const lx = -0.04
-          const lz = side * 0.5
+          const patch = mark.children[0] as Mesh | undefined
+          if (patch) {
+            patch.geometry = markAt.kind === 'boot' ? bootGeometry : markAt.kind === 'pad' ? padGeometry : treadGeometry
+            if (!patch.userData.ownMaterial && !Array.isArray(patch.material)) {
+              patch.material = patch.material.clone()
+              patch.userData.ownMaterial = true
+            }
+            const material = patch.material
+            if (!Array.isArray(material) && 'color' in material) {
+              material.color.set(markAt.kind === 'pad' ? '#241c16' : markAt.kind === 'boot' ? '#5a4632' : '#3a3228')
+            }
+          }
           stampQuat.set(spin.x, spin.y, spin.z, spin.w).invert()
           stampVec
-            .set(
-              translation.x + cos * lx + sin * lz - origin.x,
-              groundY - origin.y,
-              translation.z - sin * lx + cos * lz - origin.z,
-            )
+            .set(markAt.x - origin.x, groundY - origin.y, markAt.z - origin.z)
             .applyQuaternion(stampQuat)
           const mount = stampMount.current[index]
           mount.body = surface
           mount.localX = stampVec.x
           mount.localY = stampVec.y
           mount.localZ = stampVec.z
-          mount.yaw = yaw - bodyYaw
+          mount.yaw = markAt.yaw - bodyYaw
           mark.visible = true
           stampBorn.current[index] = clock.elapsedTime
         }
@@ -549,6 +592,30 @@ function makeTreadGeometry() {
 }
 
 const treadGeometry = makeTreadGeometry()
+
+type StampKind = 'tread' | 'boot' | 'pad'
+
+function makeFootGeometry(parts: Array<[number, number, number, number]>) {
+  const positions: number[] = []
+  const indices: number[] = []
+  parts.forEach(([x0, x1, y0, y1], part) => {
+    const vertex = part * 4
+    positions.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0)
+    indices.push(vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3)
+  })
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+const bootGeometry = makeFootGeometry([
+  [-0.02, 0.1, -0.04, 0.04],
+  [0.1, 0.16, -0.028, 0.028],
+])
+const padGeometry = makeFootGeometry([[-0.07, 0.07, -0.05, 0.05]])
+const footPoint = new Vector3()
 
 function TrackMarks({ stamps }: { stamps: RefObject<Array<Group | null>> }) {
   return (

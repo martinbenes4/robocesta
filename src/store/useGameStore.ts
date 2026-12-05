@@ -28,6 +28,7 @@ type GameState = {
   selectLevel: (level: number) => void
   restart: () => void
   chooseRobot: (robot: RobotKind) => void
+  changeRobot: () => void
   setJoystick: (x: number, y: number) => void
   setKeyboard: (x: number, y: number) => void
   setJumpTouch: (held: boolean) => void
@@ -99,6 +100,7 @@ export const useGameStore = create<GameState>((set) => ({
       cameraPitch: CAMERA_PITCH,
     })),
   chooseRobot: (robot) => set({ robot }),
+  changeRobot: () => set({ robot: null }),
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setKeyboard: (x, y) => set({ keyboard: { x, y } }),
   setJumpTouch: (held) => set({ jumpTouch: held }),

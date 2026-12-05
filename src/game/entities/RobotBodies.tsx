@@ -99,7 +99,7 @@ function HumanLeg({ side }: { side: 1 | -1 }) {
             <ToonMesh color={JOINT} outline={1.1}>
               <sphereGeometry args={[0.032, 8, 8]} />
             </ToonMesh>
-            <ToonMesh position={[0.06, -0.02, 0]} color={EDGE} outline={1.2}>
+            <ToonMesh name="sole" position={[0.06, -0.02, 0]} color={EDGE} outline={1.2}>
               <boxGeometry args={[0.16, 0.045, 0.08]} />
             </ToonMesh>
             <ToonMesh position={[0.13, -0.005, 0]} color={PANEL} outline={1}>
@@ -211,7 +211,7 @@ function SpiderLeg({ angle, offset }: { angle: number; offset: number }) {
             <ToonMesh position={[0.1, -0.03, 0]} color={SPIDER_PLATE}>
               <boxGeometry args={[0.18, 0.032, 0.032]} />
             </ToonMesh>
-            <ToonMesh position={[0.2, -0.07, 0]} color={SPIDER_DARK} outline={1.1}>
+            <ToonMesh name="sole" position={[0.2, -0.07, 0]} color={SPIDER_DARK} outline={1.1}>
               <boxGeometry args={[0.09, 0.025, 0.07]} />
             </ToonMesh>
           </group>

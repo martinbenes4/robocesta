@@ -8,6 +8,7 @@ export function TouchControls() {
   const level = useGameStore((state) => state.level)
   const status = useGameStore((state) => state.status)
   const restart = useGameStore((state) => state.restart)
+  const changeRobot = useGameStore((state) => state.changeRobot)
   const nextLevel = useGameStore((state) => state.nextLevel)
   const hasNext = level < levels.length
 
@@ -21,13 +22,22 @@ export function TouchControls() {
         <div className="rounded-full bg-slate-900/50 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">
           Level {level} · ★ {stars}/{totalStars}
         </div>
-        <button
-          type="button"
-          className="pointer-events-auto rounded-full bg-white/90 px-4 py-2 text-base font-bold text-slate-900 shadow-md active:scale-95"
-          onClick={restart}
-        >
-          Restart
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="pointer-events-auto rounded-full bg-white/90 px-4 py-2 text-base font-bold text-slate-900 shadow-md active:scale-95"
+            onClick={changeRobot}
+          >
+            Postava
+          </button>
+          <button
+            type="button"
+            className="pointer-events-auto rounded-full bg-white/90 px-4 py-2 text-base font-bold text-slate-900 shadow-md active:scale-95"
+            onClick={restart}
+          >
+            Restart
+          </button>
+        </div>
       </div>
 
       <p className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 hidden -translate-x-1/2 text-sm font-semibold text-white/80 md:block">
@@ -99,7 +109,7 @@ function RobotPicker() {
     { id: 'spider', title: 'Pavouk', text: 'Hbitý, hned mění směr, skok je nižší.' },
   ]
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-6">
       <div className="w-full max-w-3xl">
         <h1 className="text-center text-3xl font-black text-white">Vyber robota</h1>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -107,16 +117,72 @@ function RobotPicker() {
             <button
               key={choice.id}
               type="button"
-              className="rounded-3xl bg-white px-5 py-6 text-left shadow-2xl active:scale-[0.98]"
+              className="rounded-3xl bg-white px-4 py-4 text-left shadow-2xl active:scale-[0.98]"
               onClick={() => chooseRobot(choice.id)}
             >
-              <span className="block text-xl font-black text-slate-900">{choice.title}</span>
-              <span className="mt-2 block text-sm font-semibold text-slate-600">{choice.text}</span>
+              <RobotPortrait kind={choice.id} />
+              <span className="mt-3 block text-xl font-black text-slate-900">{choice.title}</span>
+              <span className="mt-1 block text-sm font-semibold text-slate-600">{choice.text}</span>
             </button>
           ))}
         </div>
       </div>
     </div>
+  )
+}
+
+function RobotPortrait({ kind }: { kind: RobotKind }) {
+  if (kind === 'human') {
+    return (
+      <svg viewBox="0 0 120 140" className="h-32 w-full" role="img" aria-label="Humanoid">
+        <rect width="120" height="140" rx="18" fill="#d5dee6" />
+        <circle cx="60" cy="30" r="16" fill="#f3f6f8" />
+        <rect x="50" y="24" width="20" height="9" rx="2" fill="#062028" />
+        <rect x="40" y="48" width="40" height="32" rx="7" fill="#f3f6f8" />
+        <rect x="24" y="52" width="14" height="28" rx="5" fill="#b7c2cc" />
+        <rect x="82" y="52" width="14" height="28" rx="5" fill="#b7c2cc" />
+        <rect x="46" y="80" width="11" height="34" rx="4" fill="#e7eef2" />
+        <rect x="63" y="80" width="11" height="34" rx="4" fill="#e7eef2" />
+        <rect x="42" y="110" width="18" height="8" rx="2" fill="#3a4450" />
+        <rect x="60" y="110" width="18" height="8" rx="2" fill="#3a4450" />
+      </svg>
+    )
+  }
+  if (kind === 'spider') {
+    return (
+      <svg viewBox="0 0 160 140" className="h-32 w-full" role="img" aria-label="Pavouk">
+        <rect width="160" height="140" rx="18" fill="#c5ced6" />
+        <g stroke="#343d46" strokeWidth="7" strokeLinecap="round" fill="none">
+          <path d="M70 62 L28 28" />
+          <path d="M90 62 L132 28" />
+          <path d="M64 68 L18 62" />
+          <path d="M96 68 L142 62" />
+          <path d="M64 76 L22 104" />
+          <path d="M96 76 L138 104" />
+          <path d="M72 80 L48 122" />
+          <path d="M88 80 L112 122" />
+        </g>
+        <ellipse cx="80" cy="72" rx="30" ry="20" fill="#2a3138" />
+        <rect x="100" y="62" width="18" height="16" rx="3" fill="#1a2026" />
+        <rect x="114" y="66" width="6" height="8" rx="1" fill="#3de7ff" />
+        <rect x="58" y="60" width="8" height="6" rx="1" fill="#ffb020" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 160 120" className="h-32 w-full" role="img" aria-label="Pásový">
+      <rect width="160" height="120" rx="18" fill="#d5dee6" />
+      <rect x="18" y="68" width="124" height="32" rx="10" fill="#2a3138" />
+      <rect x="30" y="76" width="16" height="16" rx="2" fill="#141820" />
+      <rect x="54" y="76" width="16" height="16" rx="2" fill="#141820" />
+      <rect x="78" y="76" width="16" height="16" rx="2" fill="#141820" />
+      <rect x="102" y="76" width="16" height="16" rx="2" fill="#141820" />
+      <rect x="36" y="30" width="82" height="42" rx="8" fill="#f3f6f8" />
+      <rect x="44" y="38" width="26" height="16" rx="3" fill="#d5dee6" />
+      <circle cx="108" cy="48" r="14" fill="#e7eef2" />
+      <rect x="114" y="42" width="8" height="12" rx="2" fill="#062028" />
+      <rect x="28" y="42" width="8" height="8" rx="1" fill="#ffb020" />
+    </svg>
   )
 }
 
