@@ -31,7 +31,72 @@ function keyDir(key: string): Dir | undefined {
   return undefined
 }
 
-function drawMatch(canvas: HTMLCanvasElement, match: Match) {
+type Firework = {
+  start: number
+  x: number
+  y: number
+  color: string
+  life: number
+  sparks: Array<{ angle: number; speed: number }>
+}
+
+const FIREWORK_COLORS = ['#ffd84a', '#ff77c8', '#3de7ff', '#ffb020', '#fff4c2', '#ff4d4d', '#8dffb0']
+
+function makeFireworks(now: number): Firework[] {
+  return Array.from({ length: 12 }, (_, index) => {
+    const sparks = Array.from({ length: 28 }, (_, spark) => ({
+      angle: (spark / 28) * Math.PI * 2 + index * 0.17,
+      speed: 78 + (index % 4) * 22 + (spark % 5) * 10,
+    }))
+    return {
+      start: now + (index % 6) * 0.34 + Math.floor(index / 6) * 2.1,
+      x: 0.14 + ((index * 47) % 73) / 100,
+      y: 0.16 + ((index * 29) % 38) / 100,
+      color: FIREWORK_COLORS[index % FIREWORK_COLORS.length],
+      life: 1.25,
+      sparks,
+    }
+  })
+}
+
+function drawFireworks(ctx: CanvasRenderingContext2D, width: number, height: number, time: number, show: Firework[]) {
+  for (const burst of show) {
+    const originX = burst.x * width
+    const originY = burst.y * height
+    const launch = burst.start - 0.42
+    if (time < launch || time > burst.start + burst.life) continue
+    if (time < burst.start) {
+      const climb = (time - launch) / 0.42
+      ctx.fillStyle = burst.color
+      ctx.beginPath()
+      ctx.arc(originX, height * 0.96 + (originY - height * 0.96) * climb, 2.6, 0, Math.PI * 2)
+      ctx.fill()
+      continue
+    }
+    const age = time - burst.start
+    const fade = 1 - age / burst.life
+    if (age < 0.1) {
+      ctx.globalAlpha = 1 - age / 0.1
+      ctx.fillStyle = '#fffaf0'
+      ctx.beginPath()
+      ctx.arc(originX, originY, 12, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = burst.color
+    for (const spark of burst.sparks) {
+      const distance = spark.speed * age
+      const x = originX + Math.cos(spark.angle) * distance
+      const y = originY + Math.sin(spark.angle) * distance + 90 * age * age
+      ctx.globalAlpha = Math.max(0, fade)
+      ctx.beginPath()
+      ctx.arc(x, y, 2.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+function drawMatch(canvas: HTMLCanvasElement, match: Match, fireworks: Firework[]) {
   const parent = canvas.parentElement
   if (!parent) return
   const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -161,6 +226,7 @@ function drawMatch(canvas: HTMLCanvasElement, match: Match) {
     ctx.fill()
     ctx.stroke()
   }
+  if (fireworks.length > 0) drawFireworks(ctx, width, height, match.time, fireworks)
 }
 
 function drawEyes(
@@ -203,6 +269,8 @@ export function MazeGame() {
   useEffect(() => {
     const match = createMatch(0)
     matchRef.current = match
+    const fireworks: Firework[] = []
+    let celebrating = false
     let frame = 0
     let last = performance.now()
     const hudKey = { value: '' }
@@ -228,8 +296,17 @@ export function MazeGame() {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       updateMatch(match, dt)
+      if (match.phase === 'cleared') {
+        if (!celebrating) {
+          celebrating = true
+          fireworks.splice(0, fireworks.length, ...makeFireworks(match.time))
+        }
+      } else if (celebrating) {
+        celebrating = false
+        fireworks.splice(0, fireworks.length)
+      }
       const canvas = canvasRef.current
-      if (canvas) drawMatch(canvas, match)
+      if (canvas) drawMatch(canvas, match, fireworks)
       publish()
       frame = requestAnimationFrame(loop)
     }

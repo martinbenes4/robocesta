@@ -25,16 +25,16 @@ export type MazeTemplate = {
 }
 
 export const mazeSpecs: MazeSpec[] = [
-  { cols: 7, rows: 7, loops: 0.62, enemies: 2, playerSpeed: 5.1, enemySpeed: 4, fright: 8, scatter: 7, chase: 18, tunnel: false },
-  { cols: 8, rows: 8, loops: 0.55, enemies: 3, playerSpeed: 5.2, enemySpeed: 4.2, fright: 7.5, scatter: 6.5, chase: 18, tunnel: false },
-  { cols: 9, rows: 9, loops: 0.48, enemies: 3, playerSpeed: 5.3, enemySpeed: 4.35, fright: 7, scatter: 6, chase: 16, tunnel: false },
-  { cols: 9, rows: 11, loops: 0.42, enemies: 4, playerSpeed: 5.4, enemySpeed: 4.5, fright: 6.5, scatter: 5.5, chase: 16, tunnel: true },
-  { cols: 11, rows: 11, loops: 0.36, enemies: 4, playerSpeed: 5.5, enemySpeed: 4.65, fright: 6, scatter: 5, chase: 15, tunnel: true },
-  { cols: 11, rows: 13, loops: 0.32, enemies: 4, playerSpeed: 5.6, enemySpeed: 4.8, fright: 5.5, scatter: 4.5, chase: 15, tunnel: true },
-  { cols: 13, rows: 13, loops: 0.28, enemies: 4, playerSpeed: 5.7, enemySpeed: 5, fright: 5, scatter: 4, chase: 14, tunnel: true },
-  { cols: 13, rows: 15, loops: 0.24, enemies: 4, playerSpeed: 5.85, enemySpeed: 5.15, fright: 4.6, scatter: 3.5, chase: 14, tunnel: true },
-  { cols: 15, rows: 15, loops: 0.2, enemies: 4, playerSpeed: 6, enemySpeed: 5.35, fright: 4.2, scatter: 3, chase: 12, tunnel: true },
-  { cols: 15, rows: 17, loops: 0.16, enemies: 4, playerSpeed: 6.1, enemySpeed: 5.55, fright: 3.8, scatter: 2.5, chase: 12, tunnel: true },
+  { cols: 7, rows: 7, loops: 0.62, enemies: 2, playerSpeed: 4.08, enemySpeed: 3.2, fright: 8, scatter: 7, chase: 18, tunnel: false },
+  { cols: 8, rows: 8, loops: 0.55, enemies: 3, playerSpeed: 4.16, enemySpeed: 3.36, fright: 7.5, scatter: 6.5, chase: 18, tunnel: false },
+  { cols: 9, rows: 9, loops: 0.48, enemies: 3, playerSpeed: 4.24, enemySpeed: 3.48, fright: 7, scatter: 6, chase: 16, tunnel: false },
+  { cols: 9, rows: 11, loops: 0.42, enemies: 4, playerSpeed: 4.32, enemySpeed: 3.6, fright: 6.5, scatter: 5.5, chase: 16, tunnel: true },
+  { cols: 11, rows: 11, loops: 0.36, enemies: 4, playerSpeed: 4.4, enemySpeed: 3.72, fright: 6, scatter: 5, chase: 15, tunnel: true },
+  { cols: 11, rows: 13, loops: 0.32, enemies: 4, playerSpeed: 4.48, enemySpeed: 3.84, fright: 5.5, scatter: 4.5, chase: 15, tunnel: true },
+  { cols: 13, rows: 13, loops: 0.28, enemies: 4, playerSpeed: 4.56, enemySpeed: 4, fright: 5, scatter: 4, chase: 14, tunnel: true },
+  { cols: 13, rows: 15, loops: 0.24, enemies: 4, playerSpeed: 4.68, enemySpeed: 4.12, fright: 4.6, scatter: 3.5, chase: 14, tunnel: true },
+  { cols: 15, rows: 15, loops: 0.2, enemies: 4, playerSpeed: 4.8, enemySpeed: 4.28, fright: 4.2, scatter: 3, chase: 12, tunnel: true },
+  { cols: 15, rows: 17, loops: 0.16, enemies: 4, playerSpeed: 4.88, enemySpeed: 4.44, fright: 3.8, scatter: 2.5, chase: 12, tunnel: true },
 ]
 
 function mulberry32(seed: number) {
