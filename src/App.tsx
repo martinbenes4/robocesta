@@ -1,8 +1,12 @@
 import { Canvas } from '@react-three/fiber'
 import { Game } from './game/Game'
+import { MazeGame } from './maze/MazeGame'
+import { useGameStore } from './store/useGameStore'
 import { TouchControls } from './ui/TouchControls'
 
 export default function App() {
+  const activity = useGameStore((state) => state.activity)
+  if (activity === 'maze') return <MazeGame />
   return (
     <div className="relative h-dvh w-full overflow-hidden touch-none select-none">
       <Canvas

@@ -103,6 +103,7 @@ function LevelSelect() {
 function RobotPicker() {
   const robot = useGameStore((state) => state.robot)
   const chooseRobot = useGameStore((state) => state.chooseRobot)
+  const openMaze = useGameStore((state) => state.openMaze)
   if (robot) return null
   const choices: Array<{ id: RobotKind; title: string; text: string }> = [
     { id: 'tank', title: 'Pásový', text: 'Těžký, drží stopu a pomalu se otáčí.' },
@@ -111,9 +112,9 @@ function RobotPicker() {
   ]
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-6">
-      <div className="w-full max-w-3xl">
+      <div className="w-full max-w-5xl">
         <h1 className="text-center text-3xl font-black text-white">Vyber robota</h1>
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {choices.map((choice) => (
             <button
               key={choice.id}
@@ -126,16 +127,47 @@ function RobotPicker() {
               <span className="mt-1 block text-sm font-semibold text-slate-600">{choice.text}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className="rounded-3xl bg-white px-4 py-4 text-left shadow-2xl active:scale-[0.98]"
+            onClick={openMaze}
+          >
+            <MazePortrait />
+            <span className="mt-3 block text-xl font-black text-slate-900">Bludiště</span>
+            <span className="mt-1 block text-sm font-semibold text-slate-600">
+              Sbírej články a utíkej hlídačům.
+            </span>
+          </button>
         </div>
       </div>
     </div>
   )
 }
 
+function MazePortrait() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-24 w-full" role="img" aria-label="Bludiště">
+      <rect width="160" height="120" rx="18" fill="#07141c" />
+      <path
+        d="M18 18 H62 V42 H40 V78 H84 V42 H106 V18 H142 V102 H106 V78 H84 V102 H18 Z"
+        fill="#1c6c86"
+      />
+      <circle cx="52" cy="60" r="4" fill="#ffe08a" />
+      <circle cx="74" cy="60" r="4" fill="#ffe08a" />
+      <circle cx="96" cy="30" r="7" fill="#ffb020" />
+      <circle cx="30" cy="92" r="10" fill="#ffd84a" />
+      <path d="M30 92 L40 86 L40 98 Z" fill="#07141c" />
+      <circle cx="124" cy="60" r="9" fill="#ff4d4d" />
+      <circle cx="120" cy="58" r="2" fill="#fff" />
+      <circle cx="128" cy="58" r="2" fill="#fff" />
+    </svg>
+  )
+}
+
 function RobotPortrait({ kind }: { kind: RobotKind }) {
   if (kind === 'human') {
     return (
-      <svg viewBox="0 0 120 140" className="h-32 w-full" role="img" aria-label="Humanoid">
+      <svg viewBox="0 0 120 140" className="h-24 w-full" role="img" aria-label="Humanoid">
         <rect width="120" height="140" rx="18" fill="#d5dee6" />
         <circle cx="60" cy="30" r="16" fill="#f3f6f8" />
         <rect x="50" y="24" width="20" height="9" rx="2" fill="#062028" />
@@ -151,7 +183,7 @@ function RobotPortrait({ kind }: { kind: RobotKind }) {
   }
   if (kind === 'spider') {
     return (
-      <svg viewBox="0 0 160 140" className="h-32 w-full" role="img" aria-label="Pavouk">
+      <svg viewBox="0 0 160 140" className="h-24 w-full" role="img" aria-label="Pavouk">
         <rect width="160" height="140" rx="18" fill="#c5ced6" />
         <g stroke="#343d46" strokeWidth="7" strokeLinecap="round" fill="none">
           <path d="M70 62 L28 28" />
@@ -171,7 +203,7 @@ function RobotPortrait({ kind }: { kind: RobotKind }) {
     )
   }
   return (
-    <svg viewBox="0 0 160 120" className="h-32 w-full" role="img" aria-label="Pásový">
+    <svg viewBox="0 0 160 120" className="h-24 w-full" role="img" aria-label="Pásový">
       <rect width="160" height="120" rx="18" fill="#d5dee6" />
       <rect x="18" y="68" width="124" height="32" rx="10" fill="#2a3138" />
       <rect x="30" y="76" width="16" height="16" rx="2" fill="#141820" />

@@ -7,6 +7,7 @@ export type LevelStatus = 'playing' | 'won'
 type Axes = { x: number; y: number }
 
 export type RobotKind = 'tank' | 'human' | 'spider'
+export type Activity = 'picker' | 'platform' | 'maze'
 
 type GameState = {
   stars: number
@@ -14,6 +15,7 @@ type GameState = {
   level: number
   status: LevelStatus
   robot: RobotKind | null
+  activity: Activity
   collected: Record<string, boolean>
   superLeft: number
   restartToken: number
@@ -32,6 +34,8 @@ type GameState = {
   restart: () => void
   chooseRobot: (robot: RobotKind) => void
   changeRobot: () => void
+  openMaze: () => void
+  backToPicker: () => void
   setJoystick: (x: number, y: number) => void
   setKeyboard: (x: number, y: number) => void
   setJumpTouch: (held: boolean) => void
@@ -48,6 +52,7 @@ export const useGameStore = create<GameState>((set) => ({
   level: 1,
   status: 'playing',
   robot: null,
+  activity: 'picker',
   collected: {},
   superLeft: 0,
   restartToken: 0,
@@ -110,8 +115,10 @@ export const useGameStore = create<GameState>((set) => ({
       cameraYaw: 0,
       cameraPitch: CAMERA_PITCH,
     })),
-  chooseRobot: (robot) => set({ robot }),
-  changeRobot: () => set({ robot: null }),
+  chooseRobot: (robot) => set({ robot, activity: 'platform' }),
+  changeRobot: () => set({ robot: null, activity: 'picker' }),
+  openMaze: () => set({ activity: 'maze' }),
+  backToPicker: () => set({ robot: null, activity: 'picker' }),
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setKeyboard: (x, y) => set({ keyboard: { x, y } }),
   setJumpTouch: (held) => set({ jumpTouch: held }),
