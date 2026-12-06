@@ -41,7 +41,7 @@ export function TouchControls() {
       </div>
 
       <p className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 hidden -translate-x-1/2 text-sm font-semibold text-white/80 md:block">
-        WASD pohyb · mezerník skok
+        Šipky nebo WASD · mezerník skok
       </p>
 
       <LevelSelect />
@@ -257,9 +257,11 @@ function useKeyboard() {
     const down = new Set<string>()
 
     const publish = () => {
-      const x = (down.has('KeyD') ? 1 : 0) - (down.has('KeyA') ? 1 : 0)
-      const y = (down.has('KeyW') ? 1 : 0) - (down.has('KeyS') ? 1 : 0)
-      setKeyboard(x, y)
+      const right = down.has('KeyD') || down.has('ArrowRight')
+      const left = down.has('KeyA') || down.has('ArrowLeft')
+      const forward = down.has('KeyW') || down.has('ArrowUp')
+      const back = down.has('KeyS') || down.has('ArrowDown')
+      setKeyboard((right ? 1 : 0) - (left ? 1 : 0), (forward ? 1 : 0) - (back ? 1 : 0))
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -273,7 +275,7 @@ function useKeyboard() {
         if (!event.repeat) useGameStore.getState().setSuperKey(true)
         return
       }
-      if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)) return
+      if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) return
       event.preventDefault()
       down.add(event.code)
       publish()

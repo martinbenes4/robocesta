@@ -5,4 +5,4 @@
 - Mobil: `<Canvas dpr={[1, 1.5]}>`. Nepoužívej drahé dynamické stíny na objektech. Pod robota dej jen jednoduchý tmavý kruh (blob shadow).
 - Fyzika: pohyb, gravitaci i kolize řeš výhradně přes `@react-three/rapier` (`RigidBody`). Kolizní matematiku nepiš ručně.
 - Architektura: herní logika v `src/game/`, data levelů v `src/game/levels/`, 2D dotykové UI v `src/ui/`, stav v `src/store/useGameStore.ts`.
-- Ovládání: primárně mobilní dotyk (virtuální joystick vlevo, velké tlačítko skoku vpravo). Pro ladění nech i klávesnici (WASD + mezerník).
+- Ovládání: primárně mobilní dotyk (virtuální joystick vlevo, velké tlačítko skoku vpravo). Pro ladění nech i klávesnici (šipky nebo WASD + mezerník).
